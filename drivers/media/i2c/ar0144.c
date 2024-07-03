@@ -996,6 +996,7 @@ static int ar0144_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_LINK_FREQ:
+		dev_info(sensor->dev, "Applying LINK_FREQ\n");
 		ret = ar0144_pll_update(sensor, info);
 		break;
 
