@@ -260,6 +260,22 @@ static int rkisp1_debug_dump_stitching_show(struct seq_file *m, void *p)
 }
 DEFINE_SHOW_ATTRIBUTE(rkisp1_debug_dump_stitching);
 
+static int rkisp1_debug_dump_wdr3_show(struct seq_file *m, void *p)
+{
+	static const struct rkisp1_debug_register registers[] = {
+		RKISP1_DEBUG_REG(ISP_WDR3_CTRL),
+		RKISP1_DEBUG_REG(ISP_WDR3_SHIFT),
+		RKISP1_DEBUG_REG(ISP_WDR3_BLOCK_SIZE),
+		RKISP1_DEBUG_REG(ISP_WDR3_VALUE_WEIGHT),
+		RKISP1_DEBUG_REG(ISP_WDR3_STRENGTH),
+		{ /* Sentinel */ },
+	};
+	struct rkisp1_device *rkisp1 = m->private;
+
+	return rkisp1_debug_dump_regs(rkisp1, m, 0, registers);
+}
+DEFINE_SHOW_ATTRIBUTE(rkisp1_debug_dump_wdr3);
+
 #define RKISP1_DEBUG_DATA_COUNT_BINS	32
 #define RKISP1_DEBUG_DATA_COUNT_STEP	(4096 / RKISP1_DEBUG_DATA_COUNT_BINS)
 
@@ -368,6 +384,8 @@ void rkisp1_debug_init(struct rkisp1_device *rkisp1)
 				    &rkisp1_debug_dump_compand_compress_curves_fops);
 		debugfs_create_file("stitching", 0444, regs_dir, rkisp1,
 				    &rkisp1_debug_dump_stitching_fops);
+		debugfs_create_file("wdr3", 0444, regs_dir, rkisp1,
+				    &rkisp1_debug_dump_wdr3_fops);
 	}
 }
 
