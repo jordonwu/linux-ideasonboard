@@ -246,6 +246,20 @@ static int rkisp1_debug_dump_compand_compress_curves_show(struct seq_file *m, vo
 }
 DEFINE_SHOW_ATTRIBUTE(rkisp1_debug_dump_compand_compress_curves);
 
+static int rkisp1_debug_dump_stitching_show(struct seq_file *m, void *p)
+{
+	static const struct rkisp1_debug_register registers[] = {
+		RKISP1_DEBUG_REG(ISP_STITCHING0_CTRL),
+		RKISP1_DEBUG_REG(ISP_STITCHING0_FRAME_WIDTH),
+		RKISP1_DEBUG_REG(ISP_STITCHING0_FRAME_HEIGHT),
+		{ /* Sentinel */ },
+	};
+	struct rkisp1_device *rkisp1 = m->private;
+
+	return rkisp1_debug_dump_regs(rkisp1, m, 0, registers);
+}
+DEFINE_SHOW_ATTRIBUTE(rkisp1_debug_dump_stitching);
+
 #define RKISP1_DEBUG_DATA_COUNT_BINS	32
 #define RKISP1_DEBUG_DATA_COUNT_STEP	(4096 / RKISP1_DEBUG_DATA_COUNT_BINS)
 
@@ -352,6 +366,8 @@ void rkisp1_debug_init(struct rkisp1_device *rkisp1)
 				    &rkisp1_debug_dump_compand_expand_curves_fops);
 		debugfs_create_file("compand_compress_curves", 0444, regs_dir, rkisp1,
 				    &rkisp1_debug_dump_compand_compress_curves_fops);
+		debugfs_create_file("stitching", 0444, regs_dir, rkisp1,
+				    &rkisp1_debug_dump_stitching_fops);
 	}
 }
 
