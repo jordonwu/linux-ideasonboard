@@ -416,6 +416,9 @@ static void rkisp1_config_clk(struct rkisp1_isp *isp)
 		  RKISP1_CIF_VI_ICCL_IE_CLK | RKISP1_CIF_VI_ICCL_MIPI_CLK |
 		  RKISP1_CIF_VI_ICCL_DCROP_CLK;
 
+	if (rkisp1->info->isp_ver == RKISP1_V_IMX8MP)
+		val |= RKISP1_CIF_VI_ICCL_STITCH_CLK;
+
 	rkisp1_write(rkisp1, RKISP1_CIF_VI_ICCL, val);
 
 	/* ensure sp and mp can run at the same time in V12 */
