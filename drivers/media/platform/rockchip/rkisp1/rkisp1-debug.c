@@ -256,6 +256,12 @@ static int rkisp1_debug_dump_stitching_show(struct seq_file *m, void *p)
 	};
 	struct rkisp1_device *rkisp1 = m->private;
 
+	int ret = pm_runtime_get_if_in_use(rkisp1->dev);
+	if (ret <= 0)
+		return ret ? : -ENODATA;
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_STITCHING0_FRAME_WIDTH, 0x12345678);
+	pm_runtime_put(rkisp1->dev);
+
 	return rkisp1_debug_dump_regs(rkisp1, m, 0, registers);
 }
 DEFINE_SHOW_ATTRIBUTE(rkisp1_debug_dump_stitching);
@@ -271,6 +277,16 @@ static int rkisp1_debug_dump_wdr3_show(struct seq_file *m, void *p)
 		{ /* Sentinel */ },
 	};
 	struct rkisp1_device *rkisp1 = m->private;
+
+	int ret = pm_runtime_get_if_in_use(rkisp1->dev);
+	if (ret <= 0)
+		return ret ? : -ENODATA;
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_WDR3_CTRL, 1);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_WDR3_SHIFT, 0x12345678);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_WDR3_BLOCK_SIZE, 0x12345678);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_WDR3_VALUE_WEIGHT, 0x12345678);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_WDR3_STRENGTH, 0x12345678);
+	pm_runtime_put(rkisp1->dev);
 
 	return rkisp1_debug_dump_regs(rkisp1, m, 0, registers);
 }
