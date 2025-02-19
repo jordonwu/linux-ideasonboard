@@ -293,6 +293,9 @@ dtb-$(CONFIG_ARCH_MXC) += imx8mp-verdin-dahlia-imx296.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-verdin-dahlia-imx327.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-verdin-dahlia-ov5640.dtb
 
+imx8mp-verdin-dahlia-lt8912-dtbs += imx8mp-verdin-nonwifi-dahlia.dtb imx8mp-verdin-dahlia-lt8912.dtbo
+dtb-$(CONFIG_ARCH_MXC) += imx8mp-verdin-dahlia-lt8912.dtb
+
 dtb-$(CONFIG_ARCH_MXC) += imx8mq-evk.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mq-hummingboard-pulse.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mq-kontron-pitx-imx8m.dtb
