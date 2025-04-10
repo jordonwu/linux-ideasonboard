@@ -463,236 +463,236 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 	return use_def ? def : NULL;
 }
 
-/* -----------------------------------------------------------------------------
- * Hardware configuration
- */
+// /* -----------------------------------------------------------------------------
+//  * Hardware configuration
+//  */
 
-static const u16 ar0830_rev4_optimized_sequencer[] = {
-	0x327f, 0x5780, 0x2730, 0x7e13, 0x8000, 0x157e, 0x1380, 0x000f,
-	0x8190, 0x1643, 0x163e, 0x4522, 0x0937, 0x8190, 0x1643, 0x167f,
-	0x9080, 0x0038, 0x7f13, 0x8023, 0x3b7f, 0x9345, 0x0280, 0x007f,
-	0xb08d, 0x667f, 0x9081, 0x923c, 0x1635, 0x7f93, 0x4502, 0x8000,
-	0x7fb0, 0x8d66, 0x7f90, 0x8182, 0x3745, 0x0236, 0x8180, 0x4416,
-	0x3143, 0x7416, 0x787b, 0x7d45, 0x023d, 0x6445, 0x0a3d, 0x647e,
-	0x1281, 0x8037, 0x7f10, 0x450a, 0x3f74, 0x7e10, 0x7e12, 0x0f3d,
-	0xd27f, 0xd480, 0x2482, 0x9c03, 0x430d, 0x2d46, 0x4316, 0x5f16,
-	0x532d, 0x1660, 0x404c, 0x2904, 0x2984, 0x81e7, 0x816f, 0x170a,
-	0x81e7, 0x7f81, 0x5c0d, 0x5749, 0x5f53, 0x2553, 0x274d, 0x2bf8,
-	0x1016, 0x4c09, 0x2bb8, 0x2b98, 0x4e11, 0x5367, 0x4001, 0x605c,
-	0x095c, 0x1b40, 0x0245, 0x0045, 0x8029, 0xb67f, 0x8040, 0x047f,
-	0x8841, 0x095c, 0x0b29, 0xb241, 0x0c40, 0x0340, 0x135c, 0x0341,
-	0x1117, 0x125f, 0x2b90, 0x2b80, 0x816f, 0x4010, 0x4101, 0x5327,
-	0x4001, 0x6029, 0xa35f, 0x4d1c, 0x1702, 0x81e7, 0x2983, 0x4588,
-	0x4021, 0x7f8a, 0x4039, 0x4580, 0x2440, 0x087f, 0x885d, 0x5367,
-	0x2992, 0x8810, 0x2b04, 0x8916, 0x5c43, 0x8617, 0x0b5c, 0x038a,
-	0x484d, 0x4e2b, 0x804c, 0x0b41, 0x9f81, 0x6f41, 0x1040, 0x0153,
-	0x2740, 0x0160, 0x2983, 0x2943, 0x5c05, 0x5f4d, 0x1c81, 0xe745,
-	0x0281, 0x807f, 0x8041, 0x0a91, 0x4416, 0x092f, 0x7e37, 0x8020,
-	0x307e, 0x3780, 0x2015, 0x7e37, 0x8020, 0x0343, 0x164a, 0x0a43,
-	0x160b, 0x4316, 0x8f43, 0x1690, 0x4316, 0x7f81, 0x450a, 0x4130,
-	0x7f83, 0x5d29, 0x4488, 0x102b, 0x0453, 0x2d40, 0x3045, 0x0240,
-	0x087f, 0x8053, 0x2d89, 0x165c, 0x4586, 0x170b, 0x5c05, 0x8a60,
-	0x4b91, 0x4416, 0x0915, 0x3dff, 0x3d87, 0x7e3d, 0x7e19, 0x8000,
-	0x8b1f, 0x2a1f, 0x83a2, 0x7e11, 0x7516, 0x3345, 0x0a7f, 0x5380,
-	0x238c, 0x667f, 0x1381, 0x8414, 0x8180, 0x313d, 0x6445, 0x2a3d,
-	0xd27f, 0x4480, 0x2494, 0x3dff, 0x3d4d, 0x4502, 0x7fd0, 0x8000,
-	0x8c66, 0x7f90, 0x8194, 0x3f44, 0x1681, 0x8416, 0x2c2c, 0x2c2c,
-};
+// static const u16 ar0830_rev4_optimized_sequencer[] = {
+// 	0x327f, 0x5780, 0x2730, 0x7e13, 0x8000, 0x157e, 0x1380, 0x000f,
+// 	0x8190, 0x1643, 0x163e, 0x4522, 0x0937, 0x8190, 0x1643, 0x167f,
+// 	0x9080, 0x0038, 0x7f13, 0x8023, 0x3b7f, 0x9345, 0x0280, 0x007f,
+// 	0xb08d, 0x667f, 0x9081, 0x923c, 0x1635, 0x7f93, 0x4502, 0x8000,
+// 	0x7fb0, 0x8d66, 0x7f90, 0x8182, 0x3745, 0x0236, 0x8180, 0x4416,
+// 	0x3143, 0x7416, 0x787b, 0x7d45, 0x023d, 0x6445, 0x0a3d, 0x647e,
+// 	0x1281, 0x8037, 0x7f10, 0x450a, 0x3f74, 0x7e10, 0x7e12, 0x0f3d,
+// 	0xd27f, 0xd480, 0x2482, 0x9c03, 0x430d, 0x2d46, 0x4316, 0x5f16,
+// 	0x532d, 0x1660, 0x404c, 0x2904, 0x2984, 0x81e7, 0x816f, 0x170a,
+// 	0x81e7, 0x7f81, 0x5c0d, 0x5749, 0x5f53, 0x2553, 0x274d, 0x2bf8,
+// 	0x1016, 0x4c09, 0x2bb8, 0x2b98, 0x4e11, 0x5367, 0x4001, 0x605c,
+// 	0x095c, 0x1b40, 0x0245, 0x0045, 0x8029, 0xb67f, 0x8040, 0x047f,
+// 	0x8841, 0x095c, 0x0b29, 0xb241, 0x0c40, 0x0340, 0x135c, 0x0341,
+// 	0x1117, 0x125f, 0x2b90, 0x2b80, 0x816f, 0x4010, 0x4101, 0x5327,
+// 	0x4001, 0x6029, 0xa35f, 0x4d1c, 0x1702, 0x81e7, 0x2983, 0x4588,
+// 	0x4021, 0x7f8a, 0x4039, 0x4580, 0x2440, 0x087f, 0x885d, 0x5367,
+// 	0x2992, 0x8810, 0x2b04, 0x8916, 0x5c43, 0x8617, 0x0b5c, 0x038a,
+// 	0x484d, 0x4e2b, 0x804c, 0x0b41, 0x9f81, 0x6f41, 0x1040, 0x0153,
+// 	0x2740, 0x0160, 0x2983, 0x2943, 0x5c05, 0x5f4d, 0x1c81, 0xe745,
+// 	0x0281, 0x807f, 0x8041, 0x0a91, 0x4416, 0x092f, 0x7e37, 0x8020,
+// 	0x307e, 0x3780, 0x2015, 0x7e37, 0x8020, 0x0343, 0x164a, 0x0a43,
+// 	0x160b, 0x4316, 0x8f43, 0x1690, 0x4316, 0x7f81, 0x450a, 0x4130,
+// 	0x7f83, 0x5d29, 0x4488, 0x102b, 0x0453, 0x2d40, 0x3045, 0x0240,
+// 	0x087f, 0x8053, 0x2d89, 0x165c, 0x4586, 0x170b, 0x5c05, 0x8a60,
+// 	0x4b91, 0x4416, 0x0915, 0x3dff, 0x3d87, 0x7e3d, 0x7e19, 0x8000,
+// 	0x8b1f, 0x2a1f, 0x83a2, 0x7e11, 0x7516, 0x3345, 0x0a7f, 0x5380,
+// 	0x238c, 0x667f, 0x1381, 0x8414, 0x8180, 0x313d, 0x6445, 0x2a3d,
+// 	0xd27f, 0x4480, 0x2494, 0x3dff, 0x3d4d, 0x4502, 0x7fd0, 0x8000,
+// 	0x8c66, 0x7f90, 0x8194, 0x3f44, 0x1681, 0x8416, 0x2c2c, 0x2c2c,
+// };
 
-static const struct cci_reg_sequence ar0830_rev4_recommended_settings[] = {
-	{ CCI_REG16(0x3ed6), 0x3cb5 },
-	{ CCI_REG16(0x3ed8), 0x8765 },
-	{ CCI_REG16(0x3eda), 0x8888 },
-	{ CCI_REG16(0x3edc), 0x97ff },
-	{ CCI_REG16(0x3ef8), 0x6522 },
-	{ CCI_REG16(0x3efa), 0x2222 },
-	{ CCI_REG16(0x3efc), 0x6666 },
-	{ CCI_REG16(0x3f00), 0xaa05 },
-	{ CCI_REG16(0x3ee2), 0x180e },
-	{ CCI_REG16(0x3ee4), 0x0808 },
-	{ CCI_REG16(0x3eea), 0x2a09 },
-	{ CCI_REG16(0x3092), 0x00cf },
-	{ CCI_REG16(0x3268), 0x0030 },
-	{ CCI_REG16(0x3f4a), 0x0f70 },
-	{ CCI_REG16(0x3ef6), 0x804d },
-	{ CCI_REG16(0x30ba), 0x7623 },
-	{ CCI_REG16(0x3176), 0x0480 },
-	{ CCI_REG16(0x3178), 0x0480 },
-	{ CCI_REG16(0x317a), 0x0480 },
-	{ CCI_REG16(0x317c), 0x0480 },
+// static const struct cci_reg_sequence ar0830_rev4_recommended_settings[] = {
+// 	{ CCI_REG16(0x3ed6), 0x3cb5 },
+// 	{ CCI_REG16(0x3ed8), 0x8765 },
+// 	{ CCI_REG16(0x3eda), 0x8888 },
+// 	{ CCI_REG16(0x3edc), 0x97ff },
+// 	{ CCI_REG16(0x3ef8), 0x6522 },
+// 	{ CCI_REG16(0x3efa), 0x2222 },
+// 	{ CCI_REG16(0x3efc), 0x6666 },
+// 	{ CCI_REG16(0x3f00), 0xaa05 },
+// 	{ CCI_REG16(0x3ee2), 0x180e },
+// 	{ CCI_REG16(0x3ee4), 0x0808 },
+// 	{ CCI_REG16(0x3eea), 0x2a09 },
+// 	{ CCI_REG16(0x3092), 0x00cf },
+// 	{ CCI_REG16(0x3268), 0x0030 },
+// 	{ CCI_REG16(0x3f4a), 0x0f70 },
+// 	{ CCI_REG16(0x3ef6), 0x804d },
+// 	{ CCI_REG16(0x30ba), 0x7623 },
+// 	{ CCI_REG16(0x3176), 0x0480 },
+// 	{ CCI_REG16(0x3178), 0x0480 },
+// 	{ CCI_REG16(0x317a), 0x0480 },
+// 	{ CCI_REG16(0x317c), 0x0480 },
 
-	/*
-	 * Additional settings, initial part of the hardcoded PLL
-	 * initialization table.
-	 */
-	{ CCI_REG16(0x3080), 0x0000 },
-	{ CCI_REG16(0x3182), 0x002e },
-	{ CCI_REG16(0x3184), 0x1665 },
-	{ CCI_REG16(0x3186), 0x110e },
-	{ CCI_REG16(0x3188), 0x2047 },
-	{ CCI_REG16(0x318a), 0x0105 },
-	{ CCI_REG16(0x318c), 0x0004 },
-};
+// 	/*
+// 	 * Additional settings, initial part of the hardcoded PLL
+// 	 * initialization table.
+// 	 */
+// 	{ CCI_REG16(0x3080), 0x0000 },
+// 	{ CCI_REG16(0x3182), 0x002e },
+// 	{ CCI_REG16(0x3184), 0x1665 },
+// 	{ CCI_REG16(0x3186), 0x110e },
+// 	{ CCI_REG16(0x3188), 0x2047 },
+// 	{ CCI_REG16(0x318a), 0x0105 },
+// 	{ CCI_REG16(0x318c), 0x0004 },
+// };
 
-static int ar0830_configure_pll(struct ar0830 *sensor)
-{
-	int ret = 0;
+// static int ar0830_configure_pll(struct ar0830 *sensor)
+// {
+// 	int ret = 0;
 
-	cci_write(sensor->regmap, AR0830_PRE_PLL_CLK_DIV,
-		  sensor->pll.vt_fr.pre_pll_clk_div, &ret);
-	cci_write(sensor->regmap, AR0830_PLL_MULTIPLIER,
-		  sensor->pll.vt_fr.pll_multiplier, &ret);
-	cci_write(sensor->regmap, AR0830_VT_PIX_CLK_DIV,
-		  sensor->pll.vt_bk.pix_clk_div, &ret);
-	cci_write(sensor->regmap, AR0830_VT_SYS_CLK_DIV,
-		  sensor->pll.vt_bk.sys_clk_div, &ret);
-	cci_write(sensor->regmap, AR0830_OP_PIX_CLK_DIV,
-		  sensor->pll.op_bk.pix_clk_div, &ret);
-	cci_write(sensor->regmap, AR0830_OP_SYS_CLK_DIV,
-		  sensor->pll.op_bk.sys_clk_div, &ret);
+// 	cci_write(sensor->regmap, AR0830_PRE_PLL_CLK_DIV,
+// 		  sensor->pll.vt_fr.pre_pll_clk_div, &ret);
+// 	cci_write(sensor->regmap, AR0830_PLL_MULTIPLIER,
+// 		  sensor->pll.vt_fr.pll_multiplier, &ret);
+// 	cci_write(sensor->regmap, AR0830_VT_PIX_CLK_DIV,
+// 		  sensor->pll.vt_bk.pix_clk_div, &ret);
+// 	cci_write(sensor->regmap, AR0830_VT_SYS_CLK_DIV,
+// 		  sensor->pll.vt_bk.sys_clk_div, &ret);
+// 	cci_write(sensor->regmap, AR0830_OP_PIX_CLK_DIV,
+// 		  sensor->pll.op_bk.pix_clk_div, &ret);
+// 	cci_write(sensor->regmap, AR0830_OP_SYS_CLK_DIV,
+// 		  sensor->pll.op_bk.sys_clk_div, &ret);
 
-	/* Wait 1ms for the PLL to lock. */
-	fsleep(1000);
+// 	/* Wait 1ms for the PLL to lock. */
+// 	fsleep(1000);
 
-	return ret;
-}
+// 	return ret;
+// }
 
-static int ar0830_configure_parallel(struct ar0830 *sensor,
-				     const struct ar0830_format_info *info)
-{
-	return cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, 0x0200, NULL);
-}
+// static int ar0830_configure_parallel(struct ar0830 *sensor,
+// 				     const struct ar0830_format_info *info)
+// {
+// 	return cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, 0x0200, NULL);
+// }
 
-static int ar0830_configure_mipi(struct ar0830 *sensor,
-				 const struct ar0830_format_info *info)
-{
-	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
-	bool cont_clk = !(sensor->bus_cfg.bus.mipi_csi2.flags &
-			  V4L2_MBUS_CSI2_NONCONTINUOUS_CLOCK);
-	int ret = 0;
+// static int ar0830_configure_mipi(struct ar0830 *sensor,
+// 				 const struct ar0830_format_info *info)
+// {
+// 	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
+// 	bool cont_clk = !(sensor->bus_cfg.bus.mipi_csi2.flags &
+// 			  V4L2_MBUS_CSI2_NONCONTINUOUS_CLOCK);
+// 	int ret = 0;
 
-	cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, num_lanes | 0x0200,
-		  &ret);
+// 	cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, num_lanes | 0x0200,
+// 		  &ret);
 
-	cci_write(sensor->regmap, AR0830_MIPI_CNTRL,
-		  AR0830_CHAN_NUM(0) | AR0830_DATA_TYPE_XMIT(info->dt), &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_CNTRL,
+// 		  AR0830_CHAN_NUM(0) | AR0830_DATA_TYPE_XMIT(info->dt), &ret);
 
-	cci_write(sensor->regmap, AR0830_MIPI_TIMING_0,
-		  AR0830_T_HS_PREPARE(2) | AR0830_T_HS_ZERO(6) |
-		  AR0830_T_HS_TRAIL(6) | AR0830_T_CLK_TRAIL(5), &ret);
-	cci_write(sensor->regmap, AR0830_MIPI_TIMING_1,
-		  AR0830_T_CLK_PREPARE(1) | AR0830_T_HS_EXIT(4) |
-		  AR0830_T_CLK_ZERO(14), &ret);
-	cci_write(sensor->regmap, AR0830_MIPI_TIMING_2,
-		  AR0830_T_BGAP(2) | AR0830_T_CLK_PRE(1) | AR0830_T_CLK_POST(7),
-		  &ret);
-	cci_write(sensor->regmap, AR0830_MIPI_TIMING_3,
-		  AR0830_T_LPX(2) | AR0830_T_WAKE_UP(5), &ret);
-	cci_write(sensor->regmap, AR0830_MIPI_TIMING_4,
-		  AR0830_T_INIT(4) | (cont_clk ? AR0830_CONT_TX_CLK : 0),
-		  &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_0,
+// 		  AR0830_T_HS_PREPARE(2) | AR0830_T_HS_ZERO(6) |
+// 		  AR0830_T_HS_TRAIL(6) | AR0830_T_CLK_TRAIL(5), &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_1,
+// 		  AR0830_T_CLK_PREPARE(1) | AR0830_T_HS_EXIT(4) |
+// 		  AR0830_T_CLK_ZERO(14), &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_2,
+// 		  AR0830_T_BGAP(2) | AR0830_T_CLK_PRE(1) | AR0830_T_CLK_POST(7),
+// 		  &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_3,
+// 		  AR0830_T_LPX(2) | AR0830_T_WAKE_UP(5), &ret);
+// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_4,
+// 		  AR0830_T_INIT(4) | (cont_clk ? AR0830_CONT_TX_CLK : 0),
+// 		  &ret);
 
-	return ret;
-}
+// 	return ret;
+// }
 
-static int ar0830_start_streaming(struct ar0830 *sensor,
-				  const struct v4l2_subdev_state *state)
-{
-	const struct v4l2_mbus_framefmt *format;
-	const struct ar0830_format_info *info;
-	const struct v4l2_rect *crop;
-	const struct v4l2_rect *compose;
-	unsigned int bin_x, bin_y;
-	unsigned int i;
-	int ret = 0;
-	u16 val;
+// static int ar0830_start_streaming(struct ar0830 *sensor,
+// 				  const struct v4l2_subdev_state *state)
+// {
+// 	const struct v4l2_mbus_framefmt *format;
+// 	const struct ar0830_format_info *info;
+// 	const struct v4l2_rect *crop;
+// 	const struct v4l2_rect *compose;
+// 	unsigned int bin_x, bin_y;
+// 	unsigned int i;
+// 	int ret = 0;
+// 	u16 val;
 
-	/*
-	 * The link frequency cannot change during streaming. Grab it first, so
-	 * that it won't be set by the __v4l2_ctrl_handler_setup() call below.
-	 */
-	__v4l2_ctrl_grab(sensor->link_freq, true);
+// 	/*
+// 	 * The link frequency cannot change during streaming. Grab it first, so
+// 	 * that it won't be set by the __v4l2_ctrl_handler_setup() call below.
+// 	 */
+// 	__v4l2_ctrl_grab(sensor->link_freq, true);
 
-	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					      AR0830_STREAM_IMAGE);
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-	info = ar0830_format_info(sensor, format->code, true);
+// 	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					      AR0830_STREAM_IMAGE);
+// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+// 	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+// 	info = ar0830_format_info(sensor, format->code, true);
 
-	/* Program the sequencer. */
-	cci_write(sensor->regmap, AR0830_SEQ_CTRL_PORT,
-		  AR0830_SEQUENCER_STOPPED | AR0830_ACCESS_ADDRESS(0), &ret);
-	for (i = 0; i < ARRAY_SIZE(ar0830_rev4_optimized_sequencer); ++i)
-		cci_write(sensor->regmap, AR0830_SEQ_DATA_PORT,
-			  ar0830_rev4_optimized_sequencer[i], &ret);
+// 	/* Program the sequencer. */
+// 	cci_write(sensor->regmap, AR0830_SEQ_CTRL_PORT,
+// 		  AR0830_SEQUENCER_STOPPED | AR0830_ACCESS_ADDRESS(0), &ret);
+// 	for (i = 0; i < ARRAY_SIZE(ar0830_rev4_optimized_sequencer); ++i)
+// 		cci_write(sensor->regmap, AR0830_SEQ_DATA_PORT,
+// 			  ar0830_rev4_optimized_sequencer[i], &ret);
 
-	ret = ar0830_configure_pll(sensor);
-	if (ret)
-		goto error;
+// 	ret = ar0830_configure_pll(sensor);
+// 	if (ret)
+// 		goto error;
 
-	cci_multi_reg_write(sensor->regmap, ar0830_rev4_recommended_settings,
-			    ARRAY_SIZE(ar0830_rev4_recommended_settings), &ret);
+// 	cci_multi_reg_write(sensor->regmap, ar0830_rev4_recommended_settings,
+// 			    ARRAY_SIZE(ar0830_rev4_recommended_settings), &ret);
 
-	cci_write(sensor->regmap, AR0830_DIGITAL_TEST,
-		  (sensor->model->mono ? AR0830_MONO_CHROME_OPERATION : 0) |
-		  0x0038, &ret);
+// 	cci_write(sensor->regmap, AR0830_DIGITAL_TEST,
+// 		  (sensor->model->mono ? AR0830_MONO_CHROME_OPERATION : 0) |
+// 		  0x0038, &ret);
 
-	cci_write(sensor->regmap, AR0830_DATA_FORMAT_BITS,
-		  AR0830_DATA_FORMAT_IN(info->bpp) |
-		  AR0830_DATA_FORMAT_OUT(info->bpp), &ret);
+// 	cci_write(sensor->regmap, AR0830_DATA_FORMAT_BITS,
+// 		  AR0830_DATA_FORMAT_IN(info->bpp) |
+// 		  AR0830_DATA_FORMAT_OUT(info->bpp), &ret);
 
-	/* Analog crop rectangle, binning/skipping. */
-	cci_write(sensor->regmap, AR0830_X_ADDR_START, crop->left, &ret);
-	cci_write(sensor->regmap, AR0830_Y_ADDR_START, crop->top, &ret);
-	cci_write(sensor->regmap, AR0830_X_ADDR_END,
-		  crop->left + crop->width - 1, &ret);
-	cci_write(sensor->regmap, AR0830_Y_ADDR_END,
-		  crop->top + crop->height - 1, &ret);
+// 	/* Analog crop rectangle, binning/skipping. */
+// 	cci_write(sensor->regmap, AR0830_X_ADDR_START, crop->left, &ret);
+// 	cci_write(sensor->regmap, AR0830_Y_ADDR_START, crop->top, &ret);
+// 	cci_write(sensor->regmap, AR0830_X_ADDR_END,
+// 		  crop->left + crop->width - 1, &ret);
+// 	cci_write(sensor->regmap, AR0830_Y_ADDR_END,
+// 		  crop->top + crop->height - 1, &ret);
 
-	bin_x = crop->width / compose->width;
-	bin_y = crop->height / compose->height;
+// 	bin_x = crop->width / compose->width;
+// 	bin_y = crop->height / compose->height;
 
-	cci_write(sensor->regmap, AR0830_X_ODD_INC, (bin_x << 1) - 1, &ret);
-	cci_write(sensor->regmap, AR0830_Y_ODD_INC, (bin_y << 1) - 1, &ret);
+// 	cci_write(sensor->regmap, AR0830_X_ODD_INC, (bin_x << 1) - 1, &ret);
+// 	cci_write(sensor->regmap, AR0830_Y_ODD_INC, (bin_y << 1) - 1, &ret);
 
-	/*
-	 * Enable generation of embedded statistics, required for the on-chip
-	 * auto-exposure. There is no downside in enabling it unconditionally.
-	 */
-	cci_write(sensor->regmap, AR0830_SMIA_TEST, AR0830_EMBEDDED_DATA |
-		  AR0830_STATS_EN | 0x1802, &ret);
+// 	/*
+// 	 * Enable generation of embedded statistics, required for the on-chip
+// 	 * auto-exposure. There is no downside in enabling it unconditionally.
+// 	 */
+// 	cci_write(sensor->regmap, AR0830_SMIA_TEST, AR0830_EMBEDDED_DATA |
+// 		  AR0830_STATS_EN | 0x1802, &ret);
 
-	if (ret)
-		goto error;
+// 	if (ret)
+// 		goto error;
 
-	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls);
-	if (ret)
-		goto error;
+// 	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls);
+// 	if (ret)
+// 		goto error;
 
-	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-		ret = ar0830_configure_parallel(sensor, info);
-	else
-		ret = ar0830_configure_mipi(sensor, info);
+// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
+// 		ret = ar0830_configure_parallel(sensor, info);
+// 	else
+// 		ret = ar0830_configure_mipi(sensor, info);
 
-	/*
-	 * We're all set, start streaming. Mask bad frames and keep read-only
-	 * registers locked.
-	 */
-	val = AR0830_MASK_BAD | AR0830_LOCK_REG | AR0830_STREAM | 0x2010;
-	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-		val |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
-		    |  AR0830_DRIVE_PINS;
-	cci_write(sensor->regmap, AR0830_RESET_REGISTER, val, &ret);
+// 	/*
+// 	 * We're all set, start streaming. Mask bad frames and keep read-only
+// 	 * registers locked.
+// 	 */
+// 	val = AR0830_MASK_BAD | AR0830_LOCK_REG | AR0830_STREAM | 0x2010;
+// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
+// 		val |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
+// 		    |  AR0830_DRIVE_PINS;
+// 	cci_write(sensor->regmap, AR0830_RESET_REGISTER, val, &ret);
 
-	if (ret)
-		goto error;
+// 	if (ret)
+// 		goto error;
 
-	return 0;
+// 	return 0;
 
-error:
-	__v4l2_ctrl_grab(sensor->link_freq, false);
-	return ret;
-}
+// error:
+// 	__v4l2_ctrl_grab(sensor->link_freq, false);
+// 	return ret;
+// }
 
 #define ar0830_read_poll_timeout(sensor, addr, val, cond, sleep_us, timeout_us) \
 ({ \
@@ -703,999 +703,999 @@ error:
 	__ret ? : __err; \
 })
 
-static int ar0830_stop_streaming(struct ar0830 *sensor)
-{
-	u16 reset_bits = AR0830_MASK_BAD | AR0830_LOCK_REG | 0x2010;
-	int ret;
-	u64 val;
-
-	__v4l2_ctrl_grab(sensor->link_freq, false);
-
-	/*
-	 * Initiate the transition to standby by clearing the STREAM bit. Don't
-	 * clear the bits that affect the output interface yet.
-	 */
-	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-		reset_bits |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
-			   |  AR0830_DRIVE_PINS;
-
-	ret = cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
-	if (ret)
-		return ret;
-
-	ret = ar0830_read_poll_timeout(sensor, AR0830_FRAME_STATUS, val,
-				       val & AR0830_STANDBY_STATUS, 2000,
-				       2000000);
-	if (ret)
-		dev_warn(sensor->dev, "%s while trying to enter standby (%d)\n",
-			 ret == -ETIMEDOUT ? "timeout" : "error", ret);
-
-	/* Standby state reached, disable the output interface. */
-	reset_bits |= AR0830_SMIA_SERIALIZER_DIS;
-	reset_bits &= ~(AR0830_PARALLEL_EN | AR0830_DRIVE_PINS);
-
-	return cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
-}
-
-/* -----------------------------------------------------------------------------
- * PLL
- */
-
-static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
-				unsigned int link_freq, unsigned int bpp)
-{
-	struct ccs_pll_limits limits = {
-		.min_ext_clk_freq_hz = 6000000,
-		.max_ext_clk_freq_hz = 48000000,
-
-		.vt_fr = {
-			.min_pre_pll_clk_div = 1,
-			.max_pre_pll_clk_div = 63,
-			.min_pll_ip_clk_freq_hz = 1000000,	/* min_pll_op_clk_freq_hz / max_pll_multiplier */
-			.max_pll_ip_clk_freq_hz = 24000000,	/* max_pll_op_clk_freq_hz / min_pll_multiplier */
-			.min_pll_multiplier = 32,
-			.max_pll_multiplier = 384,
-			.min_pll_op_clk_freq_hz = 384000000,
-			.max_pll_op_clk_freq_hz = 768000000,
-		},
-		.vt_bk = {
-			.min_sys_clk_div = 1,
-			.max_sys_clk_div = 16,
-			.min_pix_clk_div = 4,
-			.max_pix_clk_div = 16,
-			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
-			.max_pix_clk_freq_hz = 74250000,
-		},
-		.op_bk = {
-			.min_sys_clk_div = 1,
-			.max_sys_clk_div = 16,
-			.min_pix_clk_div = 8,
-			.max_pix_clk_div = 12,
-			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
-			.max_pix_clk_freq_hz = 74250000,
-		},
-
-		.min_line_length_pck_bin = 1200 + AR0830_MIN_HBLANK,	/* To be checked */
-		.min_line_length_pck = 1200 + AR0830_MIN_HBLANK,
-	};
-	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
-	int ret;
-
-	/*
-	 * The OP pixel clock limits depends on the number of lanes, which the
-	 * PLL calculator doesn't take into account despite specifying the
-	 * CCS_PLL_FLAG_LANE_SPEED_MODEL flag. Adjust them manually.
-	 */
-	limits.op_bk.min_pix_clk_freq_hz /= num_lanes;
-	limits.op_bk.max_pix_clk_freq_hz /= num_lanes;
-
-	/*
-	 * There are no documented constraints on the sys clock frequency, for
-	 * either branch. Recover them based on the PLL output clock frequency
-	 * and sys_clk_div limits on one hand, and the pix clock frequency and
-	 * the pix_clk_div limits on the other hand.
-	 */
-	limits.vt_bk.min_sys_clk_freq_hz =
-		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.vt_bk.max_sys_clk_div,
-		    limits.vt_bk.min_pix_clk_freq_hz * limits.vt_bk.min_pix_clk_div);
-	limits.vt_bk.max_sys_clk_freq_hz =
-		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.vt_bk.min_sys_clk_div,
-		    limits.vt_bk.max_pix_clk_freq_hz * limits.vt_bk.max_pix_clk_div);
-
-	limits.op_bk.min_sys_clk_freq_hz =
-		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.op_bk.max_sys_clk_div,
-		    limits.op_bk.min_pix_clk_freq_hz * limits.op_bk.min_pix_clk_div);
-	limits.op_bk.max_sys_clk_freq_hz =
-		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.op_bk.min_sys_clk_div,
-		    limits.op_bk.max_pix_clk_freq_hz * limits.op_bk.max_pix_clk_div);
-
-	memset(pll, 0, sizeof(*pll));
-
-	pll->bus_type = CCS_PLL_BUS_TYPE_CSI2_DPHY;
-	pll->op_lanes = num_lanes;
-	pll->vt_lanes = 1;
-	pll->csi2.lanes = num_lanes;
-	/*
-	 * As the sensor doesn't support FIFO derating, binning doesn't
-	 * influence the PLL configuration. Hardcode the binning factors.
-	 */
-	pll->binning_horizontal = 1;
-	pll->binning_vertical = 1;
-	pll->scale_m = 1;
-	pll->scale_n = 1;
-	pll->bits_per_pixel = bpp;
-	pll->flags = CCS_PLL_FLAG_LANE_SPEED_MODEL;
-	pll->link_freq = link_freq;
-	pll->ext_clk_freq_hz = clk_get_rate(sensor->clk);
-
-	ret = ccs_pll_calculate(sensor->dev, &limits, pll);
-	if (ret)
-		return ret;
-
-	/*
-	 * The sensor ignores the LSB of the PLL multiplier. If the multiplier
-	 * is an odd value, as a workaround to avoid precision loss, multiply
-	 * both the pre-divider and the multiplier by 2 if this doesn't bring
-	 * them beyond their maximum values. This doesn't necessarily guarantee
-	 * optimum PLL parameters. Ideally the PLL calculator should handle
-	 * this constraint.
-	 */
-	if ((pll->vt_fr.pll_multiplier & 1) &&
-	    pll->vt_fr.pll_multiplier * 2 <= limits.vt_fr.max_pll_multiplier &&
-	    pll->vt_fr.pre_pll_clk_div * 2 <= limits.vt_fr.max_pre_pll_clk_div) {
-		pll->vt_fr.pll_multiplier *= 2;
-		pll->vt_fr.pre_pll_clk_div *= 2;
-	}
-
-	if (pll->vt_fr.pll_multiplier & 1)
-		dev_warn(sensor->dev,
-			 "Odd PLL multiplier, link frequency %u will not be exact\n",
-			 pll->link_freq);
-
-	return 0;
-}
-
-static int ar0830_pll_update(struct ar0830 *sensor,
-			     const struct ar0830_format_info *info)
-{
-	u64 link_freq;
-	int ret;
-
-	link_freq = sensor->bus_cfg.link_frequencies[sensor->link_freq->val];
-	ret = ar0830_pll_calculate(sensor, &sensor->pll, link_freq, info->bpp);
-	if (ret) {
-		dev_err(sensor->dev, "PLL calculations failed: %d\n", ret);
-		return ret;
-	}
-
-	__v4l2_ctrl_s_ctrl_int64(sensor->pixel_rate,
-				 sensor->pll.pixel_rate_pixel_array);
-
-	return 0;
-}
-
-/* -----------------------------------------------------------------------------
- * V4L2 controls
- */
-
-static const char * const ar0830_test_pattern_menu[] = {
-	"Disabled",
-	"Solid color",
-	"Full Color Bars",
-	"Fade to Gray Color Bars",
-	"Walking 1",
-};
-
-static const u32 ar0830_test_pattern_values[] = {
-	AR0830_TEST_PATTERN_NONE,
-	AR0830_TEST_PATTERN_SOLID,
-	AR0830_TEST_PATTERN_BARS,
-	AR0830_TEST_PATTERN_BARS_FADE,
-	AR0830_TEST_PATTERN_WALKING_1S,
-};
-
-static void ar0830_update_link_freqs(struct ar0830 *sensor,
-				     const struct ar0830_format_info *info)
-{
-	u64 valid_link_freqs;
-	unsigned int index;
-	unsigned int min;
-	unsigned int max;
-
-	index = info - ar0830_formats;
-	valid_link_freqs = sensor->valid_link_freqs[index];
-
-	min = __ffs(valid_link_freqs);
-	max = __fls(valid_link_freqs);
-
-	__v4l2_ctrl_modify_range(sensor->link_freq, min, max, ~valid_link_freqs,
-				 min);
-}
-
-static int ar0830_update_exposure(struct ar0830 *sensor,
-				  const struct v4l2_rect *crop)
-{
-	unsigned int max;
-
-	/* The coarse integration time is limited to FRAME_LENGTH_LINES - 1. */
-	max = crop->height + sensor->vblank->val - 1
-	    - AR0830_FRAME_LENGTH_OVERHEAD;
-	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
-}
-
-static void ar0830_update_blanking(struct ar0830 *sensor,
-				   const struct v4l2_subdev_state *state)
-{
-	const struct v4l2_rect *crop;
-	unsigned int min;
-	unsigned int max;
-
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-
-	/*
-	 * Horizontally, the line length (in pixel clocks), programmed in the
-	 * LINE_LENGTH_PCK register, is equal to the sum of the crop width and
-	 * the horizontal blanking. The sensor has lower and upper bounds for
-	 * the LINE_LENGTH_PCK value, as well as a lower bound for the
-	 * horizontal blanking.
-	 */
-	min = max_t(int, AR0830_MIN_LINE_LENGTH_PCK - crop->width,
-		    AR0830_MIN_HBLANK);
-	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
-	__v4l2_ctrl_modify_range(sensor->hblank, min, max, 2, min);
-
-	/*
-	 * Vertically, the situation is more complicated. The frame length (in
-	 * lines) is equal to the FRAME_LENGTH_LINES register value plus 5
-	 * lines of overhead. This needs to be taken into account for the
-	 * VBLANK calculation.
-	 */
-	min = max_t(int, AR0830_MIN_FRAME_LENGTH_LINES - crop->height +
-		    AR0830_FRAME_LENGTH_OVERHEAD, AR0830_MIN_VBLANK);
-	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height
-	    + AR0830_FRAME_LENGTH_OVERHEAD;
-	__v4l2_ctrl_modify_range(sensor->vblank, min, max, 1, min);
-
-	ar0830_update_exposure(sensor, crop);
-}
-
-static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
-{
-	struct ar0830 *sensor = container_of(ctrl->handler, struct ar0830, ctrls);
-	const struct v4l2_subdev_state *state;
-	const struct v4l2_mbus_framefmt *format;
-	const struct ar0830_format_info *info;
-	const struct v4l2_rect *crop;
-	int ret = 0;
-
-	/*
-	 * Return immediately for controls that don't need to be applied to the
-	 * device.
-	 */
-	if (ctrl->flags & (V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_GRABBED))
-		return 0;
-
-	/*
-	 * First process controls that update other parts of the device
-	 * configuration.
-	 */
-	state = v4l2_subdev_get_locked_active_state(&sensor->sd);
-	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					      AR0830_STREAM_IMAGE);
-	info = ar0830_format_info(sensor, format->code, true);
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-
-	switch (ctrl->id) {
-	case V4L2_CID_VBLANK:
-		ret = ar0830_update_exposure(sensor, crop);
-		break;
-
-	case V4L2_CID_LINK_FREQ:
-		ret = ar0830_pll_update(sensor, info);
-		break;
-
-	default:
-		break;
-	}
-
-	if (ret)
-		return ret;
-
-	/*
-	 * Apply controls to the hardware. If power is down, they controls will
-	 * be applied when starting streaming.
-	 */
-	if (!pm_runtime_get_if_in_use(sensor->dev))
-		return 0;
-
-	switch (ctrl->id) {
-	case V4L2_CID_ANALOGUE_GAIN:
-		cci_write(sensor->regmap, AR0830_ANALOG_GAIN, ctrl->val, &ret);
-		break;
-
-	case V4L2_CID_DIGITAL_GAIN:
-		cci_write(sensor->regmap, AR0830_GLOBAL_GAIN, ctrl->val, &ret);
-		break;
-
-	case V4L2_CID_EXPOSURE:
-		cci_write(sensor->regmap, AR0830_COARSE_INTEGRATION_TIME,
-			  ctrl->val, &ret);
-		break;
-
-	case V4L2_CID_HBLANK:
-		cci_write(sensor->regmap, AR0830_LINE_LENGTH_PCK,
-			  crop->width + ctrl->val, &ret);
-		break;
-
-	case V4L2_CID_VBLANK:
-		cci_write(sensor->regmap, AR0830_FRAME_LENGTH_LINES,
-			  crop->height + ctrl->val - AR0830_FRAME_LENGTH_OVERHEAD,
-			  &ret);
-		break;
-
-	case V4L2_CID_TEST_PATTERN:
-		cci_write(sensor->regmap, AR0830_TEST_PATTERN_MODE,
-			  ar0830_test_pattern_values[ctrl->val], &ret);
-
-		/*
-		 * Register 0x3044 is not documented, but mentioned in the test
-		 * pattern configuration. Bits [5:4] should be set to 0 to
-		 * avoid clipping pixel values to 0xf70.
-		 */
-		cci_write(sensor->regmap, CCI_REG16(0x3044),
-			  ctrl->val ? 0x0400 : 0x0410, &ret);
-		break;
-
-	case V4L2_CID_TEST_PATTERN_RED:
-	case V4L2_CID_TEST_PATTERN_GREENR:
-	case V4L2_CID_TEST_PATTERN_BLUE:
-	case V4L2_CID_TEST_PATTERN_GREENB:
-		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
-			  1, &ret);
-
-		cci_write(sensor->regmap, AR0830_TEST_DATA_RED,
-			  sensor->test_data[0]->val, &ret);
-		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENR,
-			  sensor->test_data[1]->val, &ret);
-		cci_write(sensor->regmap, AR0830_TEST_DATA_BLUE,
-			  sensor->test_data[2]->val, &ret);
-		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENB,
-			  sensor->test_data[3]->val, &ret);
-
-		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
-			  0, &ret);
-		break;
-
-	case V4L2_CID_HFLIP:
-	case V4L2_CID_VFLIP:
-	{
-		u16 reg = 0;
-
-		if (sensor->hflip->val)
-			reg |= AR0830_ORIENTATION_HORIZ_MIRROR;
-		if (sensor->vflip->val)
-			reg |= AR0830_ORIENTATION_VERT_FLIP;
-
-		cci_write(sensor->regmap, AR0830_IMAGE_ORIENTATION, reg, &ret);
-		break;
-	}
-
-	case V4L2_CID_EXPOSURE_AUTO:
-		cci_write(sensor->regmap, AR0830_AECTRLREG,
-			  ctrl->val == V4L2_EXPOSURE_AUTO ?
-			  AR0830_AUTO_AG_EN | AR0830_AE_ENABLE : 0, &ret);
-		break;
-
-	case V4L2_CID_COMPANDING:
-		cci_write(sensor->regmap, AR0830_COMPANDING,
-			  ctrl->val == V4L2_COMPANDING_COMPRESS ?
-			  AR0830_COMPAND_EN : 0, &ret);
-		break;
-
-	case V4L2_CID_LINK_FREQ:
-		break;
-
-	default:
-		ret = -EINVAL;
-		break;
-	}
-
-	pm_runtime_mark_last_busy(sensor->dev);
-	pm_runtime_put_autosuspend(sensor->dev);
-
-	return ret;
-}
-
-static const struct v4l2_ctrl_ops ar0830_ctrl_ops = {
-	.s_ctrl = ar0830_s_ctrl,
-};
-
-static int ar0830_init_ctrls(struct ar0830 *sensor)
-{
-	static const u32 test_pattern_ctrls[] = {
-		V4L2_CID_TEST_PATTERN_RED,
-		V4L2_CID_TEST_PATTERN_GREENR,
-		V4L2_CID_TEST_PATTERN_BLUE,
-		V4L2_CID_TEST_PATTERN_GREENB,
-	};
-	struct v4l2_fwnode_device_properties props;
-	unsigned int i;
-	int ret;
-
-	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
-	if (ret < 0)
-		return ret;
-
-	v4l2_ctrl_handler_init(&sensor->ctrls, 18);
-
-	v4l2_ctrl_new_fwnode_properties(&sensor->ctrls, &ar0830_ctrl_ops,
-					&props);
-
-	/*
-	 * Set the link frequency, pixel rate, horizontal blanking and vertical
-	 * blanking and exposure to hardcoded values. They will be updated by
-	 * ar0830_update_link_freqs(), ar0830_pll_update() and
-	 * ar0830_update_blanking().
-	 */
-	sensor->pixel_rate =
-		v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-				  V4L2_CID_PIXEL_RATE, 1, INT_MAX, 1, 1);
-	sensor->link_freq =
-		v4l2_ctrl_new_int_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-				       V4L2_CID_LINK_FREQ,
-				       sensor->bus_cfg.nr_of_link_frequencies - 1, 0,
-				       sensor->bus_cfg.link_frequencies);
-
-	sensor->hblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					   V4L2_CID_HBLANK, AR0830_MIN_HBLANK,
-					   AR0830_MIN_HBLANK, 2, AR0830_MIN_HBLANK);
-	sensor->vblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					   V4L2_CID_VBLANK, AR0830_MIN_VBLANK,
-					   AR0830_MIN_VBLANK, 1, AR0830_MIN_VBLANK);
-
-	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					     V4L2_CID_EXPOSURE, 1,
-					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
-					     1, 16);
-
-	/*
-	 * The sensor analogue gain is split in an exponential coarse gain and
-	 * a fine gain. The minimum recommended gain is 1.6842, which maps to a
-	 * gain code of 13. Set the minimum to 0 to expose the whole range of
-	 * possible values, and the default to the recommended minimum.
-	 */
-	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-			  V4L2_CID_ANALOGUE_GAIN, 0, 79, 1, 13);
-
-	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-			  V4L2_CID_DIGITAL_GAIN, 0, 0x7ff, 1, 0x080);
-
-	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-			       V4L2_CID_EXPOSURE_AUTO, V4L2_EXPOSURE_MANUAL,
-			       ~(BIT(V4L2_EXPOSURE_AUTO) | BIT(V4L2_EXPOSURE_MANUAL)),
-			       V4L2_EXPOSURE_MANUAL);
-
-	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
-				     V4L2_CID_TEST_PATTERN,
-				     ARRAY_SIZE(ar0830_test_pattern_menu) - 1,
-				     0, 0, ar0830_test_pattern_menu);
-
-	for (i = 0; i < ARRAY_SIZE(test_pattern_ctrls); ++i)
-		sensor->test_data[i] =
-			v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					  test_pattern_ctrls[i], 0, 4095, 1, 0);
-
-	sensor->hflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					  V4L2_CID_HFLIP, 0, 1, 1, 0);
-	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					  V4L2_CID_VFLIP, 0, 1, 1, 0);
-
-	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-			       V4L2_CID_COMPANDING, V4L2_COMPANDING_COMPRESS, 0,
-			       V4L2_COMPANDING_LINEAR);
-
-	if (sensor->ctrls.error) {
-		ret = sensor->ctrls.error;
-		v4l2_ctrl_handler_free(&sensor->ctrls);
-		return ret;
-	}
-
-	v4l2_ctrl_cluster(4, sensor->test_data);
-	v4l2_ctrl_cluster(2, &sensor->hflip);
-
-	sensor->sd.ctrl_handler = &sensor->ctrls;
-
-	return 0;
-}
-
-/* -----------------------------------------------------------------------------
- * V4L2 subdev operations
- */
-
-static int ar0830_enum_mbus_code(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_state *state,
-				 struct v4l2_subdev_mbus_code_enum *code)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-
-	switch (code->pad) {
-	case AR0830_PAD_IMAGE: {
-		const struct ar0830_format_info *info;
-
-		/* The internal image pad is hardwired to the native format. */
-		if (code->index > 0)
-			return -EINVAL;
-
-		info = &ar0830_formats[0];
-		code->code = ar0830_format_code(sensor, info);
-		return 0;
-	}
-
-	case AR0830_PAD_EDATA: {
-		if (code->index > 0)
-			return -EINVAL;
-
-		code->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
-		return 0;
-	}
-
-	case AR0830_PAD_SOURCE:
-	default:
-		break;
-	}
-
-	/*
-	 * On the source pad, the sensor supports multiple image raw formats
-	 * with different bit depths. The embedded data format bit depth
-	 * follows the image stream.
-	 */
-	if (code->stream == AR0830_STREAM_IMAGE) {
-		unsigned int index = 0;
-		unsigned int i;
-
-		for (i = 0; i < ARRAY_SIZE(ar0830_formats); ++i) {
-			const struct ar0830_format_info *info = &ar0830_formats[i];
-
-			if (!(sensor->valid_formats & BIT(i)))
-				continue;
-
-			if (code->index == index) {
-				code->code = ar0830_format_code(sensor, info);
-				return 0;
-			}
-
-			index++;
-		}
-
-		return -EINVAL;
-	} else {
-		struct v4l2_mbus_framefmt *fmt;
-
-		if (code->index > 0)
-			return -EINVAL;
-
-		fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-						   AR0830_STREAM_EDATA);
-		code->code = fmt->code;
-	}
-
-	return 0;
-}
-
-static int ar0830_enum_frame_size(struct v4l2_subdev *sd,
-				  struct v4l2_subdev_state *state,
-				  struct v4l2_subdev_frame_size_enum *fse)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-	const struct ar0830_format_info *info;
-	const struct v4l2_mbus_framefmt *fmt;
-
-	if (fse->index > 0)
-		return -EINVAL;
-
-	fmt = v4l2_subdev_state_get_format(state, fse->pad, fse->stream);
-
-	/*
-	 * Verify the media bus code. On the source image stream multiple
-	 * options are supported, while on all other streams the requested code
-	 * must match the current format.
-	 */
-	if (fse->pad == AR0830_PAD_SOURCE &&
-	    fse->stream == AR0830_STREAM_IMAGE) {
-		info = ar0830_format_info(sensor, fse->code, false);
-		if (!info)
-			return -EINVAL;
-	} else {
-		if (fse->code != fmt->code)
-			return -EINVAL;
-	}
-
-	fse->min_width = fmt->width;
-	fse->max_width = fmt->width;
-	fse->min_height = fmt->height;
-	fse->max_height = fmt->height;
-
-	return 0;
-}
-
-static int ar0830_set_fmt(struct v4l2_subdev *sd,
-			  struct v4l2_subdev_state *state,
-			  struct v4l2_subdev_format *format)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-	const struct ar0830_format_info *info;
-	struct v4l2_mbus_framefmt *fmt;
-
-	if (v4l2_subdev_is_streaming(sd) &&
-	    format->which == V4L2_SUBDEV_FORMAT_ACTIVE)
-		return -EBUSY;
-
-	/* The format can only be set for the image stream on the source pad. */
-	if (format->pad != AR0830_PAD_SOURCE ||
-	    format->stream != AR0830_STREAM_IMAGE)
-		return v4l2_subdev_get_fmt(sd, state, format);
-
-	/*
-	 * Only the media bus code can be updated on the source pad, dimensions
-	 * are set by the compose on the image pad rectangle.
-	 */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_IMAGE);
-	info = ar0830_format_info(sensor, format->format.code, true);
-	fmt->code = ar0830_format_code(sensor, info);
-
-	format->format = *fmt;
-
-	/* Update the format on the source side of the embedded data stream. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_EDATA);
-	fmt->code = info->edata;
-
-	if (format->which != V4L2_SUBDEV_FORMAT_ACTIVE)
-		return 0;
-
-	ar0830_update_link_freqs(sensor, info);
-	ar0830_pll_update(sensor, info);
-
-	return 0;
-}
-
-static int ar0830_get_selection(struct v4l2_subdev *sd,
-				struct v4l2_subdev_state *state,
-				struct v4l2_subdev_selection *sel)
-{
-	/*
-	 * The sensor doesn't support output crop, selection rectangles are
-	 * supported on the internal image pad only.
-	 */
-	if (sel->pad != AR0830_PAD_IMAGE)
-		return -EINVAL;
-
-	switch (sel->target) {
-	case V4L2_SEL_TGT_CROP_DEFAULT:
-		sel->r.left = (AR0830_PIXEL_ARRAY_ACTIVE_WIDTH - AR0830_DEF_WIDTH) / 2;
-		sel->r.top = (AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT - AR0830_DEF_HEIGHT) / 2;
-		sel->r.width = AR0830_DEF_WIDTH;
-		sel->r.height = AR0830_DEF_HEIGHT;
-		break;
-
-	case V4L2_SEL_TGT_CROP_BOUNDS:
-		sel->r.left = 0;
-		sel->r.top = 0;
-		sel->r.width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
-		sel->r.height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
-		break;
-
-	case V4L2_SEL_TGT_CROP:
-		sel->r = *v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-		break;
-
-	case V4L2_SEL_TGT_COMPOSE:
-		sel->r = *v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-		break;
-
-	default:
-		return -EINVAL;
-	}
-
-	return 0;
-}
-
-static int ar0830_set_selection(struct v4l2_subdev *sd,
-				struct v4l2_subdev_state *state,
-				struct v4l2_subdev_selection *sel)
-{
-	struct v4l2_mbus_framefmt *fmt;
-	struct v4l2_rect *compose;
-	struct v4l2_rect *crop;
-	unsigned int bin_x, bin_y;
-
-	/*
-	 * The sensor doesn't support output crop, selection rectangles are
-	 * supported on the internal image pad only.
-	 */
-	if (sel->pad != AR0830_PAD_IMAGE)
-		return -EINVAL;
-
-	if (v4l2_subdev_is_streaming(sd) &&
-	    sel->which == V4L2_SUBDEV_FORMAT_ACTIVE)
-		return -EBUSY;
-
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-
-	switch (sel->target) {
-	case V4L2_SEL_TGT_CROP:
-		crop->left = min_t(unsigned int, ALIGN(sel->r.left, 2),
-				   AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
-				   AR0830_MIN_WIDTH);
-		crop->top = min_t(unsigned int, ALIGN(sel->r.top, 2),
-				  AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
-				  AR0830_MIN_HEIGHT);
-		crop->width = clamp(sel->r.width, AR0830_MIN_WIDTH,
-				    AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
-				    crop->left);
-		crop->height = clamp(sel->r.height, AR0830_MIN_HEIGHT,
-				     AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
-				     crop->top);
-
-		sel->r = *crop;
-
-		compose->width = crop->width;
-		compose->height = crop->height;
-		break;
-
-	case V4L2_SEL_TGT_COMPOSE:
-		/*
-		 * The output size results from the binning/skipping applied to
-		 * the crop rectangle. The x/y increments must be powers of 2.
-		 * Clamp the width/height first, to avoid both divisions by 0
-		 * and the undefined behaviour of roundup_pow_of_two(0).
-		 */
-		compose->width = clamp(sel->r.width, 1U, crop->width);
-		compose->height = clamp(sel->r.height, 1U, crop->height);
-		bin_x = clamp(roundup_pow_of_two(crop->width / compose->width),
-			      1, 16);
-		bin_y = clamp(roundup_pow_of_two(crop->height / compose->height),
-			      1, 16);
-		compose->width = crop->width / bin_x;
-		compose->height = crop->height / bin_y;
-
-		sel->r = *compose;
-		break;
-
-	default:
-		return -EINVAL;
-	}
-
-	/* Propagate the compose rectangle to the output format. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_IMAGE);
-	fmt->width = compose->width;
-	fmt->height = compose->height;
-
-	/* Update the embedded data stream width. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
-	fmt->width = compose->width;
-
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_EDATA);
-	fmt->width = compose->width;
-
-	return 0;
-}
-
-static int ar0830_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
-				 struct v4l2_mbus_frame_desc *fd)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-	const struct ar0830_format_info *info;
-	struct v4l2_subdev_state *state;
-	u32 img_code;
-	u32 ed_code;
-
-	if (pad != AR0830_PAD_SOURCE)
-		return -EINVAL;
-
-	state = v4l2_subdev_lock_and_get_active_state(sd);
-	img_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-						AR0830_STREAM_IMAGE)->code;
-	ed_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					       AR0830_STREAM_EDATA)->code;
-	v4l2_subdev_unlock_state(state);
-
-	info = ar0830_format_info(sensor, img_code, true);
-
-	fd->type = V4L2_MBUS_FRAME_DESC_TYPE_CSI2;
-	fd->num_entries = 2;
-
-	fd->entry[0].pixelcode = img_code;
-	fd->entry[0].stream = AR0830_STREAM_IMAGE;
-	fd->entry[0].bus.csi2.vc = 0;
-	fd->entry[0].bus.csi2.dt = info->dt;
-
-	fd->entry[1].pixelcode = ed_code;
-	fd->entry[1].stream = AR0830_STREAM_EDATA;
-	fd->entry[1].bus.csi2.vc = 0;
-	fd->entry[1].bus.csi2.dt = MIPI_CSI2_DT_EMBEDDED_8B;
-
-	return 0;
-}
-
-static int ar0830_get_mbus_config(struct v4l2_subdev *sd, unsigned int pad,
-				  struct v4l2_mbus_config *cfg)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-
-	cfg->type = sensor->bus_cfg.bus_type;
-
-	switch (sensor->bus_cfg.bus_type) {
-	case V4L2_MBUS_CSI2_DPHY:
-	default:
-		cfg->bus.mipi_csi2 = sensor->bus_cfg.bus.mipi_csi2;
-		break;
-
-	case V4L2_MBUS_PARALLEL:
-		cfg->bus.parallel = sensor->bus_cfg.bus.parallel;
-		break;
-	}
-
-	return 0;
-}
-
-static int ar0830_enable_streams(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_state *state, u32 pad,
-				 u64 streams_mask)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-	int ret;
-
-	/*
-	 * The image stream controls sensor streaming, as embedded data isn't
-	 * controllable independently.
-	 */
-	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
-		return 0;
-
-	ret = pm_runtime_resume_and_get(sensor->dev);
-	if (ret < 0)
-		return ret;
-
-	ret = ar0830_start_streaming(sensor, state);
-	if (ret) {
-		dev_err(sensor->dev, "Failed to start streaming: %d\n",
-			ret);
-		pm_runtime_put_sync(sensor->dev);
-		return ret;
-	}
-
-	return 0;
-}
-
-static int ar0830_disable_streams(struct v4l2_subdev *sd,
-				  struct v4l2_subdev_state *state, u32 pad,
-				  u64 streams_mask)
-{
-	struct ar0830 *sensor = to_ar0830(sd);
-
-	/*
-	 * The image stream controls sensor streaming, as embedded data isn't
-	 * controllable independently.
-	 */
-	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
-		return 0;
-
-	ar0830_stop_streaming(sensor);
-	pm_runtime_mark_last_busy(sensor->dev);
-	pm_runtime_put_autosuspend(sensor->dev);
-
-	return 0;
-}
-
-static int ar0830_entity_init_state(struct v4l2_subdev *sd,
-		struct v4l2_subdev_state *state)
-{
-	struct v4l2_subdev_route routes[] = {
-		{
-			.sink_pad = AR0830_PAD_IMAGE,
-			.sink_stream = 0,
-			.source_pad = AR0830_PAD_SOURCE,
-			.source_stream = AR0830_STREAM_IMAGE,
-			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
-				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
-		}, {
-			.sink_pad = AR0830_PAD_EDATA,
-			.sink_stream = 0,
-			.source_pad = AR0830_PAD_SOURCE,
-			.source_stream = AR0830_STREAM_EDATA,
-			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
-				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
-		},
-	};
-	struct v4l2_subdev_krouting routing = {
-		.len_routes = ARRAY_SIZE(routes),
-		.num_routes = ARRAY_SIZE(routes),
-		.routes = routes,
-	};
-	const struct ar0830_format_info *info;
-	struct ar0830 *sensor = to_ar0830(sd);
-	struct v4l2_mbus_framefmt *fmt;
-	struct v4l2_rect *crop;
-	struct v4l2_rect *compose;
-	int ret;
-
-	ret = v4l2_subdev_set_routing(sd, state, &routing);
-	if (ret)
-		return ret;
-
-	/* Image pad. */
-	info = &ar0830_formats[0];
-
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE);
-	fmt->width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
-	fmt->height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
-	fmt->code = ar0830_format_code(sensor, info);
-	fmt->field = V4L2_FIELD_NONE;
-	fmt->colorspace = V4L2_COLORSPACE_RAW;
-	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
-	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
-	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
-
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-	crop->left = 4;
-	crop->top = 4;
-	crop->width = AR0830_DEF_WIDTH;
-	crop->height = AR0830_DEF_HEIGHT;
-
-	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-	compose->left = 0;
-	compose->top = 0;
-	compose->width = AR0830_DEF_WIDTH;
-	compose->height = AR0830_DEF_HEIGHT;
-
-	/* Embedded data pad. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
-	fmt->width = AR0830_DEF_WIDTH;
-	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
-	fmt->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
-	fmt->field = V4L2_FIELD_NONE;
-
-	/* Source pad, image stream. */
-	info = ar0830_format_info(sensor, 0, true);
-
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_IMAGE);
-	fmt->width = AR0830_DEF_WIDTH;
-	fmt->height = AR0830_DEF_HEIGHT;
-	fmt->code = ar0830_format_code(sensor, info);
-	fmt->field = V4L2_FIELD_NONE;
-	fmt->colorspace = V4L2_COLORSPACE_RAW;
-	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
-	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
-	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
-
-	/* Source pad, embedded data stream. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_EDATA);
-	fmt->width = AR0830_DEF_WIDTH;
-	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
-	fmt->code = info->edata;
-	fmt->field = V4L2_FIELD_NONE;
-
-	return 0;
-}
+// static int ar0830_stop_streaming(struct ar0830 *sensor)
+// {
+// 	u16 reset_bits = AR0830_MASK_BAD | AR0830_LOCK_REG | 0x2010;
+// 	int ret;
+// 	u64 val;
+
+// 	__v4l2_ctrl_grab(sensor->link_freq, false);
+
+// 	/*
+// 	 * Initiate the transition to standby by clearing the STREAM bit. Don't
+// 	 * clear the bits that affect the output interface yet.
+// 	 */
+// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
+// 		reset_bits |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
+// 			   |  AR0830_DRIVE_PINS;
+
+// 	ret = cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
+// 	if (ret)
+// 		return ret;
+
+// 	ret = ar0830_read_poll_timeout(sensor, AR0830_FRAME_STATUS, val,
+// 				       val & AR0830_STANDBY_STATUS, 2000,
+// 				       2000000);
+// 	if (ret)
+// 		dev_warn(sensor->dev, "%s while trying to enter standby (%d)\n",
+// 			 ret == -ETIMEDOUT ? "timeout" : "error", ret);
+
+// 	/* Standby state reached, disable the output interface. */
+// 	reset_bits |= AR0830_SMIA_SERIALIZER_DIS;
+// 	reset_bits &= ~(AR0830_PARALLEL_EN | AR0830_DRIVE_PINS);
+
+// 	return cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
+// }
+
+// /* -----------------------------------------------------------------------------
+//  * PLL
+//  */
+
+// static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
+// 				unsigned int link_freq, unsigned int bpp)
+// {
+// 	struct ccs_pll_limits limits = {
+// 		.min_ext_clk_freq_hz = 6000000,
+// 		.max_ext_clk_freq_hz = 48000000,
+
+// 		.vt_fr = {
+// 			.min_pre_pll_clk_div = 1,
+// 			.max_pre_pll_clk_div = 63,
+// 			.min_pll_ip_clk_freq_hz = 1000000,	/* min_pll_op_clk_freq_hz / max_pll_multiplier */
+// 			.max_pll_ip_clk_freq_hz = 24000000,	/* max_pll_op_clk_freq_hz / min_pll_multiplier */
+// 			.min_pll_multiplier = 32,
+// 			.max_pll_multiplier = 384,
+// 			.min_pll_op_clk_freq_hz = 384000000,
+// 			.max_pll_op_clk_freq_hz = 768000000,
+// 		},
+// 		.vt_bk = {
+// 			.min_sys_clk_div = 1,
+// 			.max_sys_clk_div = 16,
+// 			.min_pix_clk_div = 4,
+// 			.max_pix_clk_div = 16,
+// 			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
+// 			.max_pix_clk_freq_hz = 74250000,
+// 		},
+// 		.op_bk = {
+// 			.min_sys_clk_div = 1,
+// 			.max_sys_clk_div = 16,
+// 			.min_pix_clk_div = 8,
+// 			.max_pix_clk_div = 12,
+// 			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
+// 			.max_pix_clk_freq_hz = 74250000,
+// 		},
+
+// 		.min_line_length_pck_bin = 1200 + AR0830_MIN_HBLANK,	/* To be checked */
+// 		.min_line_length_pck = 1200 + AR0830_MIN_HBLANK,
+// 	};
+// 	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
+// 	int ret;
+
+// 	/*
+// 	 * The OP pixel clock limits depends on the number of lanes, which the
+// 	 * PLL calculator doesn't take into account despite specifying the
+// 	 * CCS_PLL_FLAG_LANE_SPEED_MODEL flag. Adjust them manually.
+// 	 */
+// 	limits.op_bk.min_pix_clk_freq_hz /= num_lanes;
+// 	limits.op_bk.max_pix_clk_freq_hz /= num_lanes;
+
+// 	/*
+// 	 * There are no documented constraints on the sys clock frequency, for
+// 	 * either branch. Recover them based on the PLL output clock frequency
+// 	 * and sys_clk_div limits on one hand, and the pix clock frequency and
+// 	 * the pix_clk_div limits on the other hand.
+// 	 */
+// 	limits.vt_bk.min_sys_clk_freq_hz =
+// 		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.vt_bk.max_sys_clk_div,
+// 		    limits.vt_bk.min_pix_clk_freq_hz * limits.vt_bk.min_pix_clk_div);
+// 	limits.vt_bk.max_sys_clk_freq_hz =
+// 		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.vt_bk.min_sys_clk_div,
+// 		    limits.vt_bk.max_pix_clk_freq_hz * limits.vt_bk.max_pix_clk_div);
+
+// 	limits.op_bk.min_sys_clk_freq_hz =
+// 		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.op_bk.max_sys_clk_div,
+// 		    limits.op_bk.min_pix_clk_freq_hz * limits.op_bk.min_pix_clk_div);
+// 	limits.op_bk.max_sys_clk_freq_hz =
+// 		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.op_bk.min_sys_clk_div,
+// 		    limits.op_bk.max_pix_clk_freq_hz * limits.op_bk.max_pix_clk_div);
+
+// 	memset(pll, 0, sizeof(*pll));
+
+// 	pll->bus_type = CCS_PLL_BUS_TYPE_CSI2_DPHY;
+// 	pll->op_lanes = num_lanes;
+// 	pll->vt_lanes = 1;
+// 	pll->csi2.lanes = num_lanes;
+// 	/*
+// 	 * As the sensor doesn't support FIFO derating, binning doesn't
+// 	 * influence the PLL configuration. Hardcode the binning factors.
+// 	 */
+// 	pll->binning_horizontal = 1;
+// 	pll->binning_vertical = 1;
+// 	pll->scale_m = 1;
+// 	pll->scale_n = 1;
+// 	pll->bits_per_pixel = bpp;
+// 	pll->flags = CCS_PLL_FLAG_LANE_SPEED_MODEL;
+// 	pll->link_freq = link_freq;
+// 	pll->ext_clk_freq_hz = clk_get_rate(sensor->clk);
+
+// 	ret = ccs_pll_calculate(sensor->dev, &limits, pll);
+// 	if (ret)
+// 		return ret;
+
+// 	/*
+// 	 * The sensor ignores the LSB of the PLL multiplier. If the multiplier
+// 	 * is an odd value, as a workaround to avoid precision loss, multiply
+// 	 * both the pre-divider and the multiplier by 2 if this doesn't bring
+// 	 * them beyond their maximum values. This doesn't necessarily guarantee
+// 	 * optimum PLL parameters. Ideally the PLL calculator should handle
+// 	 * this constraint.
+// 	 */
+// 	if ((pll->vt_fr.pll_multiplier & 1) &&
+// 	    pll->vt_fr.pll_multiplier * 2 <= limits.vt_fr.max_pll_multiplier &&
+// 	    pll->vt_fr.pre_pll_clk_div * 2 <= limits.vt_fr.max_pre_pll_clk_div) {
+// 		pll->vt_fr.pll_multiplier *= 2;
+// 		pll->vt_fr.pre_pll_clk_div *= 2;
+// 	}
+
+// 	if (pll->vt_fr.pll_multiplier & 1)
+// 		dev_warn(sensor->dev,
+// 			 "Odd PLL multiplier, link frequency %u will not be exact\n",
+// 			 pll->link_freq);
+
+// 	return 0;
+// }
+
+// static int ar0830_pll_update(struct ar0830 *sensor,
+// 			     const struct ar0830_format_info *info)
+// {
+// 	u64 link_freq;
+// 	int ret;
+
+// 	link_freq = sensor->bus_cfg.link_frequencies[sensor->link_freq->val];
+// 	ret = ar0830_pll_calculate(sensor, &sensor->pll, link_freq, info->bpp);
+// 	if (ret) {
+// 		dev_err(sensor->dev, "PLL calculations failed: %d\n", ret);
+// 		return ret;
+// 	}
+
+// 	__v4l2_ctrl_s_ctrl_int64(sensor->pixel_rate,
+// 				 sensor->pll.pixel_rate_pixel_array);
+
+// 	return 0;
+// }
+
+// /* -----------------------------------------------------------------------------
+//  * V4L2 controls
+//  */
+
+// static const char * const ar0830_test_pattern_menu[] = {
+// 	"Disabled",
+// 	"Solid color",
+// 	"Full Color Bars",
+// 	"Fade to Gray Color Bars",
+// 	"Walking 1",
+// };
+
+// static const u32 ar0830_test_pattern_values[] = {
+// 	AR0830_TEST_PATTERN_NONE,
+// 	AR0830_TEST_PATTERN_SOLID,
+// 	AR0830_TEST_PATTERN_BARS,
+// 	AR0830_TEST_PATTERN_BARS_FADE,
+// 	AR0830_TEST_PATTERN_WALKING_1S,
+// };
+
+// static void ar0830_update_link_freqs(struct ar0830 *sensor,
+// 				     const struct ar0830_format_info *info)
+// {
+// 	u64 valid_link_freqs;
+// 	unsigned int index;
+// 	unsigned int min;
+// 	unsigned int max;
+
+// 	index = info - ar0830_formats;
+// 	valid_link_freqs = sensor->valid_link_freqs[index];
+
+// 	min = __ffs(valid_link_freqs);
+// 	max = __fls(valid_link_freqs);
+
+// 	__v4l2_ctrl_modify_range(sensor->link_freq, min, max, ~valid_link_freqs,
+// 				 min);
+// }
+
+// static int ar0830_update_exposure(struct ar0830 *sensor,
+// 				  const struct v4l2_rect *crop)
+// {
+// 	unsigned int max;
+
+// 	/* The coarse integration time is limited to FRAME_LENGTH_LINES - 1. */
+// 	max = crop->height + sensor->vblank->val - 1
+// 	    - AR0830_FRAME_LENGTH_OVERHEAD;
+// 	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
+// }
+
+// static void ar0830_update_blanking(struct ar0830 *sensor,
+// 				   const struct v4l2_subdev_state *state)
+// {
+// 	const struct v4l2_rect *crop;
+// 	unsigned int min;
+// 	unsigned int max;
+
+// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+
+// 	/*
+// 	 * Horizontally, the line length (in pixel clocks), programmed in the
+// 	 * LINE_LENGTH_PCK register, is equal to the sum of the crop width and
+// 	 * the horizontal blanking. The sensor has lower and upper bounds for
+// 	 * the LINE_LENGTH_PCK value, as well as a lower bound for the
+// 	 * horizontal blanking.
+// 	 */
+// 	min = max_t(int, AR0830_MIN_LINE_LENGTH_PCK - crop->width,
+// 		    AR0830_MIN_HBLANK);
+// 	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
+// 	__v4l2_ctrl_modify_range(sensor->hblank, min, max, 2, min);
+
+// 	/*
+// 	 * Vertically, the situation is more complicated. The frame length (in
+// 	 * lines) is equal to the FRAME_LENGTH_LINES register value plus 5
+// 	 * lines of overhead. This needs to be taken into account for the
+// 	 * VBLANK calculation.
+// 	 */
+// 	min = max_t(int, AR0830_MIN_FRAME_LENGTH_LINES - crop->height +
+// 		    AR0830_FRAME_LENGTH_OVERHEAD, AR0830_MIN_VBLANK);
+// 	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height
+// 	    + AR0830_FRAME_LENGTH_OVERHEAD;
+// 	__v4l2_ctrl_modify_range(sensor->vblank, min, max, 1, min);
+
+// 	ar0830_update_exposure(sensor, crop);
+// }
+
+// static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
+// {
+// 	struct ar0830 *sensor = container_of(ctrl->handler, struct ar0830, ctrls);
+// 	const struct v4l2_subdev_state *state;
+// 	const struct v4l2_mbus_framefmt *format;
+// 	const struct ar0830_format_info *info;
+// 	const struct v4l2_rect *crop;
+// 	int ret = 0;
+
+// 	/*
+// 	 * Return immediately for controls that don't need to be applied to the
+// 	 * device.
+// 	 */
+// 	if (ctrl->flags & (V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_GRABBED))
+// 		return 0;
+
+// 	/*
+// 	 * First process controls that update other parts of the device
+// 	 * configuration.
+// 	 */
+// 	state = v4l2_subdev_get_locked_active_state(&sensor->sd);
+// 	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					      AR0830_STREAM_IMAGE);
+// 	info = ar0830_format_info(sensor, format->code, true);
+// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+
+// 	switch (ctrl->id) {
+// 	case V4L2_CID_VBLANK:
+// 		ret = ar0830_update_exposure(sensor, crop);
+// 		break;
+
+// 	case V4L2_CID_LINK_FREQ:
+// 		ret = ar0830_pll_update(sensor, info);
+// 		break;
+
+// 	default:
+// 		break;
+// 	}
+
+// 	if (ret)
+// 		return ret;
+
+// 	/*
+// 	 * Apply controls to the hardware. If power is down, they controls will
+// 	 * be applied when starting streaming.
+// 	 */
+// 	if (!pm_runtime_get_if_in_use(sensor->dev))
+// 		return 0;
+
+// 	switch (ctrl->id) {
+// 	case V4L2_CID_ANALOGUE_GAIN:
+// 		cci_write(sensor->regmap, AR0830_ANALOG_GAIN, ctrl->val, &ret);
+// 		break;
+
+// 	case V4L2_CID_DIGITAL_GAIN:
+// 		cci_write(sensor->regmap, AR0830_GLOBAL_GAIN, ctrl->val, &ret);
+// 		break;
+
+// 	case V4L2_CID_EXPOSURE:
+// 		cci_write(sensor->regmap, AR0830_COARSE_INTEGRATION_TIME,
+// 			  ctrl->val, &ret);
+// 		break;
+
+// 	case V4L2_CID_HBLANK:
+// 		cci_write(sensor->regmap, AR0830_LINE_LENGTH_PCK,
+// 			  crop->width + ctrl->val, &ret);
+// 		break;
+
+// 	case V4L2_CID_VBLANK:
+// 		cci_write(sensor->regmap, AR0830_FRAME_LENGTH_LINES,
+// 			  crop->height + ctrl->val - AR0830_FRAME_LENGTH_OVERHEAD,
+// 			  &ret);
+// 		break;
+
+// 	case V4L2_CID_TEST_PATTERN:
+// 		cci_write(sensor->regmap, AR0830_TEST_PATTERN_MODE,
+// 			  ar0830_test_pattern_values[ctrl->val], &ret);
+
+// 		/*
+// 		 * Register 0x3044 is not documented, but mentioned in the test
+// 		 * pattern configuration. Bits [5:4] should be set to 0 to
+// 		 * avoid clipping pixel values to 0xf70.
+// 		 */
+// 		cci_write(sensor->regmap, CCI_REG16(0x3044),
+// 			  ctrl->val ? 0x0400 : 0x0410, &ret);
+// 		break;
+
+// 	case V4L2_CID_TEST_PATTERN_RED:
+// 	case V4L2_CID_TEST_PATTERN_GREENR:
+// 	case V4L2_CID_TEST_PATTERN_BLUE:
+// 	case V4L2_CID_TEST_PATTERN_GREENB:
+// 		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
+// 			  1, &ret);
+
+// 		cci_write(sensor->regmap, AR0830_TEST_DATA_RED,
+// 			  sensor->test_data[0]->val, &ret);
+// 		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENR,
+// 			  sensor->test_data[1]->val, &ret);
+// 		cci_write(sensor->regmap, AR0830_TEST_DATA_BLUE,
+// 			  sensor->test_data[2]->val, &ret);
+// 		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENB,
+// 			  sensor->test_data[3]->val, &ret);
+
+// 		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
+// 			  0, &ret);
+// 		break;
+
+// 	case V4L2_CID_HFLIP:
+// 	case V4L2_CID_VFLIP:
+// 	{
+// 		u16 reg = 0;
+
+// 		if (sensor->hflip->val)
+// 			reg |= AR0830_ORIENTATION_HORIZ_MIRROR;
+// 		if (sensor->vflip->val)
+// 			reg |= AR0830_ORIENTATION_VERT_FLIP;
+
+// 		cci_write(sensor->regmap, AR0830_IMAGE_ORIENTATION, reg, &ret);
+// 		break;
+// 	}
+
+// 	case V4L2_CID_EXPOSURE_AUTO:
+// 		cci_write(sensor->regmap, AR0830_AECTRLREG,
+// 			  ctrl->val == V4L2_EXPOSURE_AUTO ?
+// 			  AR0830_AUTO_AG_EN | AR0830_AE_ENABLE : 0, &ret);
+// 		break;
+
+// 	case V4L2_CID_COMPANDING:
+// 		cci_write(sensor->regmap, AR0830_COMPANDING,
+// 			  ctrl->val == V4L2_COMPANDING_COMPRESS ?
+// 			  AR0830_COMPAND_EN : 0, &ret);
+// 		break;
+
+// 	case V4L2_CID_LINK_FREQ:
+// 		break;
+
+// 	default:
+// 		ret = -EINVAL;
+// 		break;
+// 	}
+
+// 	pm_runtime_mark_last_busy(sensor->dev);
+// 	pm_runtime_put_autosuspend(sensor->dev);
+
+// 	return ret;
+// }
+
+// static const struct v4l2_ctrl_ops ar0830_ctrl_ops = {
+// 	.s_ctrl = ar0830_s_ctrl,
+// };
+
+// static int ar0830_init_ctrls(struct ar0830 *sensor)
+// {
+// 	static const u32 test_pattern_ctrls[] = {
+// 		V4L2_CID_TEST_PATTERN_RED,
+// 		V4L2_CID_TEST_PATTERN_GREENR,
+// 		V4L2_CID_TEST_PATTERN_BLUE,
+// 		V4L2_CID_TEST_PATTERN_GREENB,
+// 	};
+// 	struct v4l2_fwnode_device_properties props;
+// 	unsigned int i;
+// 	int ret;
+
+// 	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
+// 	if (ret < 0)
+// 		return ret;
+
+// 	v4l2_ctrl_handler_init(&sensor->ctrls, 18);
+
+// 	v4l2_ctrl_new_fwnode_properties(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					&props);
+
+// 	/*
+// 	 * Set the link frequency, pixel rate, horizontal blanking and vertical
+// 	 * blanking and exposure to hardcoded values. They will be updated by
+// 	 * ar0830_update_link_freqs(), ar0830_pll_update() and
+// 	 * ar0830_update_blanking().
+// 	 */
+// 	sensor->pixel_rate =
+// 		v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 				  V4L2_CID_PIXEL_RATE, 1, INT_MAX, 1, 1);
+// 	sensor->link_freq =
+// 		v4l2_ctrl_new_int_menu(&sensor->ctrls, &ar0830_ctrl_ops,
+// 				       V4L2_CID_LINK_FREQ,
+// 				       sensor->bus_cfg.nr_of_link_frequencies - 1, 0,
+// 				       sensor->bus_cfg.link_frequencies);
+
+// 	sensor->hblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					   V4L2_CID_HBLANK, AR0830_MIN_HBLANK,
+// 					   AR0830_MIN_HBLANK, 2, AR0830_MIN_HBLANK);
+// 	sensor->vblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					   V4L2_CID_VBLANK, AR0830_MIN_VBLANK,
+// 					   AR0830_MIN_VBLANK, 1, AR0830_MIN_VBLANK);
+
+// 	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					     V4L2_CID_EXPOSURE, 1,
+// 					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
+// 					     1, 16);
+
+// 	/*
+// 	 * The sensor analogue gain is split in an exponential coarse gain and
+// 	 * a fine gain. The minimum recommended gain is 1.6842, which maps to a
+// 	 * gain code of 13. Set the minimum to 0 to expose the whole range of
+// 	 * possible values, and the default to the recommended minimum.
+// 	 */
+// 	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 			  V4L2_CID_ANALOGUE_GAIN, 0, 79, 1, 13);
+
+// 	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 			  V4L2_CID_DIGITAL_GAIN, 0, 0x7ff, 1, 0x080);
+
+// 	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
+// 			       V4L2_CID_EXPOSURE_AUTO, V4L2_EXPOSURE_MANUAL,
+// 			       ~(BIT(V4L2_EXPOSURE_AUTO) | BIT(V4L2_EXPOSURE_MANUAL)),
+// 			       V4L2_EXPOSURE_MANUAL);
+
+// 	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
+// 				     V4L2_CID_TEST_PATTERN,
+// 				     ARRAY_SIZE(ar0830_test_pattern_menu) - 1,
+// 				     0, 0, ar0830_test_pattern_menu);
+
+// 	for (i = 0; i < ARRAY_SIZE(test_pattern_ctrls); ++i)
+// 		sensor->test_data[i] =
+// 			v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					  test_pattern_ctrls[i], 0, 4095, 1, 0);
+
+// 	sensor->hflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+// 	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+// 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
+
+// 	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
+// 			       V4L2_CID_COMPANDING, V4L2_COMPANDING_COMPRESS, 0,
+// 			       V4L2_COMPANDING_LINEAR);
+
+// 	if (sensor->ctrls.error) {
+// 		ret = sensor->ctrls.error;
+// 		v4l2_ctrl_handler_free(&sensor->ctrls);
+// 		return ret;
+// 	}
+
+// 	v4l2_ctrl_cluster(4, sensor->test_data);
+// 	v4l2_ctrl_cluster(2, &sensor->hflip);
+
+// 	sensor->sd.ctrl_handler = &sensor->ctrls;
+
+// 	return 0;
+// }
+
+// /* -----------------------------------------------------------------------------
+//  * V4L2 subdev operations
+//  */
+
+// static int ar0830_enum_mbus_code(struct v4l2_subdev *sd,
+// 				 struct v4l2_subdev_state *state,
+// 				 struct v4l2_subdev_mbus_code_enum *code)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+
+// 	switch (code->pad) {
+// 	case AR0830_PAD_IMAGE: {
+// 		const struct ar0830_format_info *info;
+
+// 		/* The internal image pad is hardwired to the native format. */
+// 		if (code->index > 0)
+// 			return -EINVAL;
+
+// 		info = &ar0830_formats[0];
+// 		code->code = ar0830_format_code(sensor, info);
+// 		return 0;
+// 	}
+
+// 	case AR0830_PAD_EDATA: {
+// 		if (code->index > 0)
+// 			return -EINVAL;
+
+// 		code->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
+// 		return 0;
+// 	}
+
+// 	case AR0830_PAD_SOURCE:
+// 	default:
+// 		break;
+// 	}
+
+// 	/*
+// 	 * On the source pad, the sensor supports multiple image raw formats
+// 	 * with different bit depths. The embedded data format bit depth
+// 	 * follows the image stream.
+// 	 */
+// 	if (code->stream == AR0830_STREAM_IMAGE) {
+// 		unsigned int index = 0;
+// 		unsigned int i;
+
+// 		for (i = 0; i < ARRAY_SIZE(ar0830_formats); ++i) {
+// 			const struct ar0830_format_info *info = &ar0830_formats[i];
+
+// 			if (!(sensor->valid_formats & BIT(i)))
+// 				continue;
+
+// 			if (code->index == index) {
+// 				code->code = ar0830_format_code(sensor, info);
+// 				return 0;
+// 			}
+
+// 			index++;
+// 		}
+
+// 		return -EINVAL;
+// 	} else {
+// 		struct v4l2_mbus_framefmt *fmt;
+
+// 		if (code->index > 0)
+// 			return -EINVAL;
+
+// 		fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 						   AR0830_STREAM_EDATA);
+// 		code->code = fmt->code;
+// 	}
+
+// 	return 0;
+// }
+
+// static int ar0830_enum_frame_size(struct v4l2_subdev *sd,
+// 				  struct v4l2_subdev_state *state,
+// 				  struct v4l2_subdev_frame_size_enum *fse)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+// 	const struct ar0830_format_info *info;
+// 	const struct v4l2_mbus_framefmt *fmt;
+
+// 	if (fse->index > 0)
+// 		return -EINVAL;
+
+// 	fmt = v4l2_subdev_state_get_format(state, fse->pad, fse->stream);
+
+// 	/*
+// 	 * Verify the media bus code. On the source image stream multiple
+// 	 * options are supported, while on all other streams the requested code
+// 	 * must match the current format.
+// 	 */
+// 	if (fse->pad == AR0830_PAD_SOURCE &&
+// 	    fse->stream == AR0830_STREAM_IMAGE) {
+// 		info = ar0830_format_info(sensor, fse->code, false);
+// 		if (!info)
+// 			return -EINVAL;
+// 	} else {
+// 		if (fse->code != fmt->code)
+// 			return -EINVAL;
+// 	}
+
+// 	fse->min_width = fmt->width;
+// 	fse->max_width = fmt->width;
+// 	fse->min_height = fmt->height;
+// 	fse->max_height = fmt->height;
+
+// 	return 0;
+// }
+
+// static int ar0830_set_fmt(struct v4l2_subdev *sd,
+// 			  struct v4l2_subdev_state *state,
+// 			  struct v4l2_subdev_format *format)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+// 	const struct ar0830_format_info *info;
+// 	struct v4l2_mbus_framefmt *fmt;
+
+// 	if (v4l2_subdev_is_streaming(sd) &&
+// 	    format->which == V4L2_SUBDEV_FORMAT_ACTIVE)
+// 		return -EBUSY;
+
+// 	/* The format can only be set for the image stream on the source pad. */
+// 	if (format->pad != AR0830_PAD_SOURCE ||
+// 	    format->stream != AR0830_STREAM_IMAGE)
+// 		return v4l2_subdev_get_fmt(sd, state, format);
+
+// 	/*
+// 	 * Only the media bus code can be updated on the source pad, dimensions
+// 	 * are set by the compose on the image pad rectangle.
+// 	 */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_IMAGE);
+// 	info = ar0830_format_info(sensor, format->format.code, true);
+// 	fmt->code = ar0830_format_code(sensor, info);
+
+// 	format->format = *fmt;
+
+// 	/* Update the format on the source side of the embedded data stream. */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_EDATA);
+// 	fmt->code = info->edata;
+
+// 	if (format->which != V4L2_SUBDEV_FORMAT_ACTIVE)
+// 		return 0;
+
+// 	ar0830_update_link_freqs(sensor, info);
+// 	ar0830_pll_update(sensor, info);
+
+// 	return 0;
+// }
+
+// static int ar0830_get_selection(struct v4l2_subdev *sd,
+// 				struct v4l2_subdev_state *state,
+// 				struct v4l2_subdev_selection *sel)
+// {
+// 	/*
+// 	 * The sensor doesn't support output crop, selection rectangles are
+// 	 * supported on the internal image pad only.
+// 	 */
+// 	if (sel->pad != AR0830_PAD_IMAGE)
+// 		return -EINVAL;
+
+// 	switch (sel->target) {
+// 	case V4L2_SEL_TGT_CROP_DEFAULT:
+// 		sel->r.left = (AR0830_PIXEL_ARRAY_ACTIVE_WIDTH - AR0830_DEF_WIDTH) / 2;
+// 		sel->r.top = (AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT - AR0830_DEF_HEIGHT) / 2;
+// 		sel->r.width = AR0830_DEF_WIDTH;
+// 		sel->r.height = AR0830_DEF_HEIGHT;
+// 		break;
+
+// 	case V4L2_SEL_TGT_CROP_BOUNDS:
+// 		sel->r.left = 0;
+// 		sel->r.top = 0;
+// 		sel->r.width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
+// 		sel->r.height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
+// 		break;
+
+// 	case V4L2_SEL_TGT_CROP:
+// 		sel->r = *v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+// 		break;
+
+// 	case V4L2_SEL_TGT_COMPOSE:
+// 		sel->r = *v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+// 		break;
+
+// 	default:
+// 		return -EINVAL;
+// 	}
+
+// 	return 0;
+// }
+
+// static int ar0830_set_selection(struct v4l2_subdev *sd,
+// 				struct v4l2_subdev_state *state,
+// 				struct v4l2_subdev_selection *sel)
+// {
+// 	struct v4l2_mbus_framefmt *fmt;
+// 	struct v4l2_rect *compose;
+// 	struct v4l2_rect *crop;
+// 	unsigned int bin_x, bin_y;
+
+// 	/*
+// 	 * The sensor doesn't support output crop, selection rectangles are
+// 	 * supported on the internal image pad only.
+// 	 */
+// 	if (sel->pad != AR0830_PAD_IMAGE)
+// 		return -EINVAL;
+
+// 	if (v4l2_subdev_is_streaming(sd) &&
+// 	    sel->which == V4L2_SUBDEV_FORMAT_ACTIVE)
+// 		return -EBUSY;
+
+// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+// 	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+
+// 	switch (sel->target) {
+// 	case V4L2_SEL_TGT_CROP:
+// 		crop->left = min_t(unsigned int, ALIGN(sel->r.left, 2),
+// 				   AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
+// 				   AR0830_MIN_WIDTH);
+// 		crop->top = min_t(unsigned int, ALIGN(sel->r.top, 2),
+// 				  AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
+// 				  AR0830_MIN_HEIGHT);
+// 		crop->width = clamp(sel->r.width, AR0830_MIN_WIDTH,
+// 				    AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
+// 				    crop->left);
+// 		crop->height = clamp(sel->r.height, AR0830_MIN_HEIGHT,
+// 				     AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
+// 				     crop->top);
+
+// 		sel->r = *crop;
+
+// 		compose->width = crop->width;
+// 		compose->height = crop->height;
+// 		break;
+
+// 	case V4L2_SEL_TGT_COMPOSE:
+// 		/*
+// 		 * The output size results from the binning/skipping applied to
+// 		 * the crop rectangle. The x/y increments must be powers of 2.
+// 		 * Clamp the width/height first, to avoid both divisions by 0
+// 		 * and the undefined behaviour of roundup_pow_of_two(0).
+// 		 */
+// 		compose->width = clamp(sel->r.width, 1U, crop->width);
+// 		compose->height = clamp(sel->r.height, 1U, crop->height);
+// 		bin_x = clamp(roundup_pow_of_two(crop->width / compose->width),
+// 			      1, 16);
+// 		bin_y = clamp(roundup_pow_of_two(crop->height / compose->height),
+// 			      1, 16);
+// 		compose->width = crop->width / bin_x;
+// 		compose->height = crop->height / bin_y;
+
+// 		sel->r = *compose;
+// 		break;
+
+// 	default:
+// 		return -EINVAL;
+// 	}
+
+// 	/* Propagate the compose rectangle to the output format. */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_IMAGE);
+// 	fmt->width = compose->width;
+// 	fmt->height = compose->height;
+
+// 	/* Update the embedded data stream width. */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
+// 	fmt->width = compose->width;
+
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_EDATA);
+// 	fmt->width = compose->width;
+
+// 	return 0;
+// }
+
+// static int ar0830_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
+// 				 struct v4l2_mbus_frame_desc *fd)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+// 	const struct ar0830_format_info *info;
+// 	struct v4l2_subdev_state *state;
+// 	u32 img_code;
+// 	u32 ed_code;
+
+// 	if (pad != AR0830_PAD_SOURCE)
+// 		return -EINVAL;
+
+// 	state = v4l2_subdev_lock_and_get_active_state(sd);
+// 	img_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 						AR0830_STREAM_IMAGE)->code;
+// 	ed_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					       AR0830_STREAM_EDATA)->code;
+// 	v4l2_subdev_unlock_state(state);
+
+// 	info = ar0830_format_info(sensor, img_code, true);
+
+// 	fd->type = V4L2_MBUS_FRAME_DESC_TYPE_CSI2;
+// 	fd->num_entries = 2;
+
+// 	fd->entry[0].pixelcode = img_code;
+// 	fd->entry[0].stream = AR0830_STREAM_IMAGE;
+// 	fd->entry[0].bus.csi2.vc = 0;
+// 	fd->entry[0].bus.csi2.dt = info->dt;
+
+// 	fd->entry[1].pixelcode = ed_code;
+// 	fd->entry[1].stream = AR0830_STREAM_EDATA;
+// 	fd->entry[1].bus.csi2.vc = 0;
+// 	fd->entry[1].bus.csi2.dt = MIPI_CSI2_DT_EMBEDDED_8B;
+
+// 	return 0;
+// }
+
+// static int ar0830_get_mbus_config(struct v4l2_subdev *sd, unsigned int pad,
+// 				  struct v4l2_mbus_config *cfg)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+
+// 	cfg->type = sensor->bus_cfg.bus_type;
+
+// 	switch (sensor->bus_cfg.bus_type) {
+// 	case V4L2_MBUS_CSI2_DPHY:
+// 	default:
+// 		cfg->bus.mipi_csi2 = sensor->bus_cfg.bus.mipi_csi2;
+// 		break;
+
+// 	case V4L2_MBUS_PARALLEL:
+// 		cfg->bus.parallel = sensor->bus_cfg.bus.parallel;
+// 		break;
+// 	}
+
+// 	return 0;
+// }
+
+// static int ar0830_enable_streams(struct v4l2_subdev *sd,
+// 				 struct v4l2_subdev_state *state, u32 pad,
+// 				 u64 streams_mask)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+// 	int ret;
+
+// 	/*
+// 	 * The image stream controls sensor streaming, as embedded data isn't
+// 	 * controllable independently.
+// 	 */
+// 	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
+// 		return 0;
+
+// 	ret = pm_runtime_resume_and_get(sensor->dev);
+// 	if (ret < 0)
+// 		return ret;
+
+// 	ret = ar0830_start_streaming(sensor, state);
+// 	if (ret) {
+// 		dev_err(sensor->dev, "Failed to start streaming: %d\n",
+// 			ret);
+// 		pm_runtime_put_sync(sensor->dev);
+// 		return ret;
+// 	}
+
+// 	return 0;
+// }
+
+// static int ar0830_disable_streams(struct v4l2_subdev *sd,
+// 				  struct v4l2_subdev_state *state, u32 pad,
+// 				  u64 streams_mask)
+// {
+// 	struct ar0830 *sensor = to_ar0830(sd);
+
+// 	/*
+// 	 * The image stream controls sensor streaming, as embedded data isn't
+// 	 * controllable independently.
+// 	 */
+// 	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
+// 		return 0;
+
+// 	ar0830_stop_streaming(sensor);
+// 	pm_runtime_mark_last_busy(sensor->dev);
+// 	pm_runtime_put_autosuspend(sensor->dev);
+
+// 	return 0;
+// }
+
+// static int ar0830_entity_init_state(struct v4l2_subdev *sd,
+// 		struct v4l2_subdev_state *state)
+// {
+// 	struct v4l2_subdev_route routes[] = {
+// 		{
+// 			.sink_pad = AR0830_PAD_IMAGE,
+// 			.sink_stream = 0,
+// 			.source_pad = AR0830_PAD_SOURCE,
+// 			.source_stream = AR0830_STREAM_IMAGE,
+// 			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
+// 				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+// 		}, {
+// 			.sink_pad = AR0830_PAD_EDATA,
+// 			.sink_stream = 0,
+// 			.source_pad = AR0830_PAD_SOURCE,
+// 			.source_stream = AR0830_STREAM_EDATA,
+// 			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
+// 				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+// 		},
+// 	};
+// 	struct v4l2_subdev_krouting routing = {
+// 		.len_routes = ARRAY_SIZE(routes),
+// 		.num_routes = ARRAY_SIZE(routes),
+// 		.routes = routes,
+// 	};
+// 	const struct ar0830_format_info *info;
+// 	struct ar0830 *sensor = to_ar0830(sd);
+// 	struct v4l2_mbus_framefmt *fmt;
+// 	struct v4l2_rect *crop;
+// 	struct v4l2_rect *compose;
+// 	int ret;
+
+// 	ret = v4l2_subdev_set_routing(sd, state, &routing);
+// 	if (ret)
+// 		return ret;
+
+// 	/* Image pad. */
+// 	info = &ar0830_formats[0];
+
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE);
+// 	fmt->width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
+// 	fmt->height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
+// 	fmt->code = ar0830_format_code(sensor, info);
+// 	fmt->field = V4L2_FIELD_NONE;
+// 	fmt->colorspace = V4L2_COLORSPACE_RAW;
+// 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
+// 	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+// 	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
+
+// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+// 	crop->left = 4;
+// 	crop->top = 4;
+// 	crop->width = AR0830_DEF_WIDTH;
+// 	crop->height = AR0830_DEF_HEIGHT;
+
+// 	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+// 	compose->left = 0;
+// 	compose->top = 0;
+// 	compose->width = AR0830_DEF_WIDTH;
+// 	compose->height = AR0830_DEF_HEIGHT;
+
+// 	/* Embedded data pad. */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
+// 	fmt->width = AR0830_DEF_WIDTH;
+// 	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
+// 	fmt->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
+// 	fmt->field = V4L2_FIELD_NONE;
+
+// 	/* Source pad, image stream. */
+// 	info = ar0830_format_info(sensor, 0, true);
+
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_IMAGE);
+// 	fmt->width = AR0830_DEF_WIDTH;
+// 	fmt->height = AR0830_DEF_HEIGHT;
+// 	fmt->code = ar0830_format_code(sensor, info);
+// 	fmt->field = V4L2_FIELD_NONE;
+// 	fmt->colorspace = V4L2_COLORSPACE_RAW;
+// 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
+// 	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+// 	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
+
+// 	/* Source pad, embedded data stream. */
+// 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+// 					   AR0830_STREAM_EDATA);
+// 	fmt->width = AR0830_DEF_WIDTH;
+// 	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
+// 	fmt->code = info->edata;
+// 	fmt->field = V4L2_FIELD_NONE;
+
+// 	return 0;
+// }
 
 static const struct v4l2_subdev_pad_ops ar0830_subdev_pad_ops = {
-	.enum_mbus_code = ar0830_enum_mbus_code,
-	.enum_frame_size = ar0830_enum_frame_size,
-	.get_fmt = v4l2_subdev_get_fmt,
-	.set_fmt = ar0830_set_fmt,
-	.get_selection = ar0830_get_selection,
-	.set_selection = ar0830_set_selection,
-	.get_frame_desc = ar0830_get_frame_desc,
-	.get_mbus_config = ar0830_get_mbus_config,
-	.enable_streams = ar0830_enable_streams,
-	.disable_streams = ar0830_disable_streams,
+	// .enum_mbus_code = ar0830_enum_mbus_code,
+	// .enum_frame_size = ar0830_enum_frame_size,
+	// .get_fmt = v4l2_subdev_get_fmt,
+	// .set_fmt = ar0830_set_fmt,
+	// .get_selection = ar0830_get_selection,
+	// .set_selection = ar0830_set_selection,
+	// .get_frame_desc = ar0830_get_frame_desc,
+	// .get_mbus_config = ar0830_get_mbus_config,
+	// .enable_streams = ar0830_enable_streams,
+	// .disable_streams = ar0830_disable_streams,
 };
 
 static const struct v4l2_subdev_ops ar0830_subdev_ops = {
@@ -1703,7 +1703,7 @@ static const struct v4l2_subdev_ops ar0830_subdev_ops = {
 };
 
 static const struct v4l2_subdev_internal_ops ar0830_subdev_internal_ops = {
-	.init_state = ar0830_entity_init_state,
+	// .init_state = ar0830_entity_init_state,
 };
 
 static const struct media_entity_operations ar0830_entity_ops = {
@@ -1738,9 +1738,10 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 	if (ret)
 		return ret;
 
-	ret = ar0830_init_ctrls(sensor);
-	if (ret)
-		goto err_entity;
+	// \todo reactivate
+	// ret = ar0830_init_ctrls(sensor);
+	// if (ret)
+	// 	goto err_entity;
 
 	sensor->sd.state_lock = sensor->ctrls.lock;
 	ret = v4l2_subdev_init_finalize(&sensor->sd);
@@ -1756,9 +1757,10 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 					      AR0830_STREAM_IMAGE);
 	info = ar0830_format_info(sensor, format->code, true);
 
-	ar0830_update_link_freqs(sensor, info);
-	ar0830_pll_update(sensor, info);
-	ar0830_update_blanking(sensor, state);
+	// \todo reactivate
+	// ar0830_update_link_freqs(sensor, info);
+	// ar0830_pll_update(sensor, info);
+	// ar0830_update_blanking(sensor, state);
 
 	v4l2_subdev_unlock_state(state);
 
@@ -1766,7 +1768,7 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 
 err_ctrls:
 	v4l2_ctrl_handler_free(&sensor->ctrls);
-err_entity:
+//err_entity:
 	media_entity_cleanup(&sd->entity);
 	return ret;
 }
@@ -1887,12 +1889,10 @@ static int ar0830_identify_device(struct ar0830 *sensor)
 		return ret;
 	}
 
-	if (chip_id != AR0830_CHIP_VERSION_CS &&
-	    chip_id != AR0830_CHIP_VERSION_AT) {
+	if (chip_id != AR0830_CHIP_VERSION_CS) {
 		dev_err(sensor->dev,
-			"Wrong chip version 0x%04x (expected 0x%04x or 0x%04x)\n",
-			(u32)chip_id, AR0830_CHIP_VERSION_CS,
-			AR0830_CHIP_VERSION_AT);
+			"Wrong chip version 0x%04x (expected 0x%04x)\n",
+			(u32)chip_id, AR0830_CHIP_VERSION_CS);
 		return -ENODEV;
 	}
 
@@ -1916,16 +1916,17 @@ static int ar0830_identify_device(struct ar0830 *sensor)
 
 	sensor->model = model;
 
-	if (IS_ENABLED(CONFIG_DYNAMIC_DEBUG) || IS_ENABLED(DEBUG)) {
-		cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &chip_id, NULL);
-		dev_dbg(sensor->dev,
-			"Sensor detected, CFA %s, CRA %u, OTPM r%u, silicon r%u, CREV r%u\n",
-			sensor->model->mono ? "mono" : "color",
-			(u32)AR0830_CUSTOMER_REV_CRA(customer_rev),
-			(u32)AR0830_REVISION_NUMBER_OTPM(chip_id),
-			(u32)AR0830_REVISION_NUMBER_SILICON(chip_id),
-			(u32)AR0830_REVISION_NUMBER_CREV(chip_id));
-	}
+	//\todo reactivate
+	// if (IS_ENABLED(CONFIG_DYNAMIC_DEBUG) || IS_ENABLED(DEBUG)) {
+	// 	cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &chip_id, NULL);
+	// 	dev_dbg(sensor->dev,
+	// 		"Sensor detected, CFA %s, CRA %u, OTPM r%u, silicon r%u, CREV r%u\n",
+	// 		sensor->model->mono ? "mono" : "color",
+	// 		(u32)AR0830_CUSTOMER_REV_CRA(customer_rev),
+	// 		(u32)AR0830_REVISION_NUMBER_OTPM(chip_id),
+	// 		(u32)AR0830_REVISION_NUMBER_SILICON(chip_id),
+	// 		(u32)AR0830_REVISION_NUMBER_CREV(chip_id));
+	// }
 
 	return 0;
 }
@@ -1990,13 +1991,14 @@ static int ar0830_parse_dt(struct ar0830 *sensor)
 		const struct ar0830_format_info *info = &ar0830_formats[i];
 
 		for (j = 0; j < ep->nr_of_link_frequencies; ++j) {
-			u64 freq = ep->link_frequencies[j];
-			struct ccs_pll pll;
+			// \todo reactivate
+			// u64 freq = ep->link_frequencies[j];
+			// struct ccs_pll pll;
 
-			ret = ar0830_pll_calculate(sensor, &pll, freq,
-						   info->bpp);
-			if (ret)
-				continue;
+			// ret = ar0830_pll_calculate(sensor, &pll, freq,
+			// 			   info->bpp);
+			// if (ret)
+			// 	continue;
 
 			sensor->valid_link_freqs[i] |= BIT(j);
 			valid_link_freqs |= BIT(j);
