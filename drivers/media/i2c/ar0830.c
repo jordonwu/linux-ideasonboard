@@ -379,8 +379,7 @@ struct ar0830_model {
 };
 
 struct ar0830_format_info {
-	u32 colour;
-	u32 mono;
+	u32 mbus;
 	u32 edata;
 	u16 bpp;
 	u16 dt;
@@ -404,20 +403,17 @@ static const struct ar0830_model ar0830_model_rgb_ir = {
  */
 static const struct ar0830_format_info ar0830_formats[] = {
 	{
-		.colour = MEDIA_BUS_FMT_SGRBG12_1X12,
-		.mono = MEDIA_BUS_FMT_Y12_1X12,
+		.mbus = MEDIA_BUS_FMT_Y12_1X12,
 		.edata = MEDIA_BUS_FMT_META_12,
 		.bpp = 12,
 		.dt = MIPI_CSI2_DT_RAW12,
 	}, {
-		.colour = MEDIA_BUS_FMT_SGRBG10_1X10,
-		.mono = MEDIA_BUS_FMT_Y10_1X10,
+		.mbus = MEDIA_BUS_FMT_Y10_1X10,
 		.edata = MEDIA_BUS_FMT_META_10,
 		.bpp = 10,
 		.dt = MIPI_CSI2_DT_RAW10,
 	}, {
-		.colour = MEDIA_BUS_FMT_SGRBG8_1X8,
-		.mono = MEDIA_BUS_FMT_Y8_1X8,
+		.mbus = MEDIA_BUS_FMT_Y8_1X8,
 		.edata = MEDIA_BUS_FMT_META_8,
 		.bpp = 8,
 		.dt = MIPI_CSI2_DT_RAW8,
@@ -463,12 +459,6 @@ static inline struct ar0830 *to_ar0830(struct v4l2_subdev *sd)
 	return container_of(sd, struct ar0830, sd);
 }
 
-static u32 ar0830_format_code(struct ar0830 *sensor,
-			      const struct ar0830_format_info *info)
-{
-	return sensor->model->mono ? info->mono : info->colour;
-}
-
 static const struct ar0830_format_info *
 ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 {
@@ -477,12 +467,11 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 
 	for (i = 0; i < ARRAY_SIZE(ar0830_formats); ++i) {
 		const struct ar0830_format_info *info = &ar0830_formats[i];
-		u32 info_code = ar0830_format_code(sensor, info);
 
 		if (!(sensor->valid_formats & BIT(i)))
 			continue;
 
-		if (info_code == code)
+		if (info->mbus == code)
 			return info;
 
 		if (!def)
@@ -1256,7 +1245,7 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 			return -EINVAL;
 
 // 		info = &ar0830_formats[0];
-// 		code->code = ar0830_format_code(sensor, info);
+// 		code->code = info->mbus;
 // 		return 0;
 // 	}
 
@@ -1289,7 +1278,7 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 				continue;
 
 // 			if (code->index == index) {
-// 				code->code = ar0830_format_code(sensor, info);
+// 				code->code = info->mbus;
 // 				return 0;
 // 			}
 
@@ -1371,7 +1360,7 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
 // 					   AR0830_STREAM_IMAGE);
 // 	info = ar0830_format_info(sensor, format->format.code, true);
-// 	fmt->code = ar0830_format_code(sensor, info);
+// 	fmt->code = info->mbus;
 
 // 	format->format = *fmt;
 
@@ -1663,7 +1652,7 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE);
 // 	fmt->width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
 // 	fmt->height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
-// 	fmt->code = ar0830_format_code(sensor, info);
+// 	fmt->code = info->mbus;
 // 	fmt->field = V4L2_FIELD_NONE;
 // 	fmt->colorspace = V4L2_COLORSPACE_RAW;
 // 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
@@ -1696,7 +1685,7 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 					   AR0830_STREAM_IMAGE);
 // 	fmt->width = AR0830_DEF_WIDTH;
 // 	fmt->height = AR0830_DEF_HEIGHT;
-// 	fmt->code = ar0830_format_code(sensor, info);
+// 	fmt->code = info->mbus;
 // 	fmt->field = V4L2_FIELD_NONE;
 // 	fmt->colorspace = V4L2_COLORSPACE_RAW;
 // 	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
