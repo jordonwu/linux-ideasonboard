@@ -2013,7 +2013,7 @@ static int ar0830_parse_dt(struct ar0830 *sensor)
 		return -EINVAL;
 	}
 
-	ep->bus_type = V4L2_MBUS_UNKNOWN;
+	ep->bus_type = V4L2_MBUS_CSI2_DPHY;
 	ret = v4l2_fwnode_endpoint_alloc_parse(endpoint, ep);
 	fwnode_handle_put(endpoint);
 	if (ret) {
@@ -2021,23 +2021,11 @@ static int ar0830_parse_dt(struct ar0830 *sensor)
 		goto error;
 	}
 
-	switch (ep->bus_type) {
-	case V4L2_MBUS_CSI2_DPHY:
-		/* Validate the number of data lanes. */
-		nlanes = ep->bus.mipi_csi2.num_data_lanes;
-		if (nlanes != 1 && nlanes != 2) {
-			dev_err(sensor->dev, "Invalid data lanes: %d\n", nlanes);
-			ret = -EINVAL;
-			goto error;
-		}
-		break;
-
-	case V4L2_MBUS_PARALLEL:
-		nlanes = ep->bus.parallel.bus_width ? : 12;
-		break;
-
-	default:
-		dev_err(sensor->dev, "Unsupported bus type %u\n", ep->bus_type);
+	/* Validate the number of data lanes. */
+	nlanes = ep->bus.mipi_csi2.num_data_lanes;
+	if (nlanes != 1 && nlanes != 2 && nlanes != 4) {
+		dev_err(sensor->dev, "Invalid data lanes: %d\n", nlanes);
+		ret = -EINVAL;
 		goto error;
 	}
 
