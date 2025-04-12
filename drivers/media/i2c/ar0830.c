@@ -45,28 +45,27 @@
 #include <media/v4l2-subdev.h>
 
 #include "ccs-pll.h"
+#include "ccs/ccs-regs.h"
 
-#define AR0830_CHIP_VERSION_REG					CCI_REG16(0x0016)
-#define		AR0830_CHIP_VERSION_CS					0x0553
-//#define		AR0144_CHIP_VERSION_AT					0x1356
-#define AR0830_X_ADDR_START					CCI_REG16(0x0344)
-#define AR0830_Y_ADDR_START					CCI_REG16(0x0346)
-#define AR0830_X_ADDR_END					CCI_REG16(0x0348)
-#define AR0830_Y_ADDR_END					CCI_REG16(0x034A)
-#define AR0830_FRAME_LENGTH_LINES				CCI_REG16(0x0340)
+#define AR0830_MODEL_ID						0x0553
+
+#define AR0830_REVISION_NUMBER					CCI_REG16(0x0020)
+#define AR0830_CUSTOMER_REV					CCI_REG16(0x0022)
+#define AR0830_CUSTOMER_REV_MINOR_REV(n)			(((n) & GENMASK(13, 10)) >> 10)
+#define AR0830_CUSTOMER_REV_CRA(n)				(((n) & GENMASK(9, 7)) >> 7)
+#define AR0830_CUSTOMER_REV_CFA(n)				(((n) & GENMASK(6, 4)) >> 4)
+#define AR0830_CUSTOMER_REV_CFA_RGB				0
+#define AR0830_CUSTOMER_REV_CFA_MONO				1
+#define AR0830_CUSTOMER_REV_CFA_RGB_IR				2
+#define AR0830_CUSTOMER_REV_CREV(n)				((n) & GENMASK(3, 0))
+
 #define		AR0830_MIN_FRAME_LENGTH_LINES				0
 #define		AR0830_MAX_FRAME_LENGTH_LINES				65535
-#define AR0830_LINE_LENGTH_PCK					CCI_REG16(0x0342)
 #define		AR0830_MIN_LINE_LENGTH_PCK				0
 #define		AR0830_MAX_LINE_LENGTH_PCK				65520
-//#define AR0144_REVISION_NUMBER					CCI_REG16(0x300e)
-//#define		AR0144_REVISION_NUMBER_CREV(n)				(((n) >> 12) & 0xf)
-//#define		AR0144_REVISION_NUMBER_SILICON(n)			(((n) >> 4) & 0xf)
-//#define		AR0144_REVISION_NUMBER_OTPM(n)				(((n) >> 0) & 0xf)
+
 //#define AR0144_LOCK_CONTROL					CCI_REG16(0x3010)
 //#define		AR0144_LOCK_CONTROL_VALUE				0xbeef
-#define AR0830_COARSE_INTEGRATION_TIME				CCI_REG16(0x0202)
-#define AR0830_FINE_INTEGRATION_TIME				CCI_REG16(0x0200)
 //#define AR0144_COARSE_INTEGRATION_TIME_CB			CCI_REG16(0x3016)
 //#define AR0144_FINE_INTEGRATION_TIME_CB				CCI_REG16(0x3018)
 #define AR0830_RESET_REGISTER					CCI_REG16(0x301a)
@@ -270,12 +269,6 @@
 #define AR0144_HORIZONTAL_CURSOR_WIDTH				CCI_REG16(0x31ec)
 #define AR0144_VERTICAL_CURSOR_WIDTH				CCI_REG16(0x31ee)
 #define AR0144_CCI_IDS						CCI_REG16(0x31fc)
-#define AR0830_CUSTOMER_REV					CCI_REG16(0x0022)
-#define		AR0830_CUSTOMER_REV_CRA(n)				(((n) & GENMASK(9, 7)) >> 7)
-#define		AR0830_CUSTOMER_REV_CFA(n)				(((n) & GENMASK(6, 4)) >> 4)
-// \todo verify the CFA values for AR0830
-#define		AR0830_CUSTOMER_REV_CFA_COLOR				1
-#define		AR0830_CUSTOMER_REV_CFA_MONO				2
 #define AR0144_LED_FLASH_CONTROL				CCI_REG16(0x3270)
 #define		AR0144_LED_FLASH_EN					BIT(8)
 #define		AR0144_LED_DELAY(n)					((n) << 0)
@@ -361,12 +354,16 @@ struct ar0830_format_info {
 	u16 dt;
 };
 
-static const struct ar0830_model ar0830_model_color = {
+static const struct ar0830_model ar0830_model_rgb = {
 	.mono = false,
 };
 
 static const struct ar0830_model ar0830_model_mono = {
 	.mono = true,
+};
+
+static const struct ar0830_model ar0830_model_rgb_ir = {
+	.mono = false,
 };
 
 /*
@@ -1877,22 +1874,22 @@ static const struct dev_pm_ops ar0830_pm_ops = {
 static int ar0830_identify_device(struct ar0830 *sensor)
 {
 	const struct ar0830_model *model;
+	u64 model_id;
 	u64 customer_rev;
-	u64 chip_id;
 	int ret = 0;
 
-	cci_read(sensor->regmap, AR0830_CHIP_VERSION_REG, &chip_id, &ret);
+	cci_read(sensor->regmap, CCS_R_SENSOR_MODEL_ID, &model_id, &ret);
 	cci_read(sensor->regmap, AR0830_CUSTOMER_REV, &customer_rev, &ret);
 
 	if (ret) {
-		dev_err(sensor->dev, "Failed to read chip ID: %d\n", ret);
+		dev_err(sensor->dev, "Failed to read model: %d\n", ret);
 		return ret;
 	}
 
-	if (chip_id != AR0830_CHIP_VERSION_CS) {
+	if (model_id != AR0830_MODEL_ID) {
 		dev_err(sensor->dev,
-			"Wrong chip version 0x%04x (expected 0x%04x)\n",
-			(u32)chip_id, AR0830_CHIP_VERSION_CS);
+			"Wrong model ID 0x%04x (expected 0x%04x)\n",
+			(u32)model_id, AR0830_MODEL_ID);
 		return -ENODEV;
 	}
 
@@ -1902,31 +1899,36 @@ static int ar0830_identify_device(struct ar0830 *sensor)
 			 "Unknown CFA %u, defaulting to color\n",
 			 (u32)AR0830_CUSTOMER_REV_CFA(customer_rev));
 		fallthrough;
-	case AR0830_CUSTOMER_REV_CFA_COLOR:
-		model = &ar0830_model_color;
+	case AR0830_CUSTOMER_REV_CFA_RGB:
+		model = &ar0830_model_rgb;
 		break;
 	case AR0830_CUSTOMER_REV_CFA_MONO:
 		model = &ar0830_model_mono;
 		break;
+	case AR0830_CUSTOMER_REV_CFA_RGB_IR:
+		model = &ar0830_model_rgb_ir;
+		break;
 	}
 
-	if (sensor->model != model)
+	if (sensor->model && sensor->model != model)
 		dev_warn(sensor->dev,
 			 "Customer rev CFA doesn't match compatible string\n");
 
 	sensor->model = model;
 
-	//\todo reactivate
-	// if (IS_ENABLED(CONFIG_DYNAMIC_DEBUG) || IS_ENABLED(DEBUG)) {
-	// 	cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &chip_id, NULL);
-	// 	dev_dbg(sensor->dev,
-	// 		"Sensor detected, CFA %s, CRA %u, OTPM r%u, silicon r%u, CREV r%u\n",
-	// 		sensor->model->mono ? "mono" : "color",
-	// 		(u32)AR0830_CUSTOMER_REV_CRA(customer_rev),
-	// 		(u32)AR0830_REVISION_NUMBER_OTPM(chip_id),
-	// 		(u32)AR0830_REVISION_NUMBER_SILICON(chip_id),
-	// 		(u32)AR0830_REVISION_NUMBER_CREV(chip_id));
-	// }
+	if (IS_ENABLED(CONFIG_DYNAMIC_DEBUG) || IS_ENABLED(DEBUG)) {
+		u64 revision;
+
+		cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &revision, NULL);
+
+		dev_dbg(sensor->dev,
+			"Sensor detected: CREV r%u.%u, CFA %u, CRA %u, revision 0x%04x\n",
+			(u32)AR0830_CUSTOMER_REV_CREV(customer_rev),
+			(u32)AR0830_CUSTOMER_REV_MINOR_REV(customer_rev),
+			(u32)AR0830_CUSTOMER_REV_CFA(customer_rev),
+			(u32)AR0830_CUSTOMER_REV_CRA(customer_rev),
+			(u32)revision);
+	}
 
 	return 0;
 }
@@ -2167,9 +2169,10 @@ static void ar0830_remove(struct i2c_client *client)
 }
 
 static const struct of_device_id ar0830_of_match[] = {
-	{ .compatible = "onnn,ar0830", &ar0830_model_color },
-	{ .compatible = "onnn,ar0830c", &ar0830_model_color },
+	{ .compatible = "onnn,ar0830", NULL },
+	{ .compatible = "onnn,ar0830c", &ar0830_model_rgb },
 	{ .compatible = "onnn,ar0830m", &ar0830_model_mono },
+	{ .compatible = "onnn,ar0830h", &ar0830_model_rgb_ir },
 	{ /* sentinel */ }
 };
 MODULE_DEVICE_TABLE(of, ar0830_of_match);
