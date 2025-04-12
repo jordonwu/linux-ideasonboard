@@ -64,6 +64,38 @@
 #define		AR0830_MIN_LINE_LENGTH_PCK				0
 #define		AR0830_MAX_LINE_LENGTH_PCK				65520
 
+#define AR0830_OTPM_CTRL					CCI_REG16(0x3340)
+#define AR0830_OTPM_CTRL_USER_POWERDOWN				BIT(11)
+#define AR0830_OTPM_CTRL_STANDBY_EN				BIT(10)
+#define AR0830_OTPM_CTRL_SINGLE_RECORD_ONLY			BIT(9)
+#define AR0830_OTPM_CTRL_AUTO_RD_START_NEXT			BIT(8)
+#define AR0830_OTPM_CTRL_AUTO_INVALIDATE			BIT(7)
+#define AR0830_OTPM_CTRL_AUTO_RD_SUCCESS			BIT(6)
+#define AR0830_OTPM_CTRL_AUTO_RD_END				BIT(5)
+#define AR0830_OTPM_CTRL_AUTO_RD_START				BIT(4)
+#define AR0830_OTPM_CTRL_DIS_AUTO_RD				BIT(3)
+#define AR0830_OTPM_CTRL_AUTO_WR_SUCCESS			BIT(2)
+#define AR0830_OTPM_CTRL_AUTO_WR_END				BIT(1)
+#define AR0830_OTPM_CTRL_AUTO_WR_START				BIT(0)
+#define AR0830_OTPM_RECORD					CCI_REG16(0x3342)
+#define AR0830_OTPM_RECORD_TYPE(n)				((n) << 8)
+#define AR0830_OTPM_RECORD_TYPE_LSC_AUTOLOAD			0x11
+#define AR0830_OTPM_RECORD_TYPE_PRODUCT_ID			0x30
+#define AR0830_OTPM_RECORD_TYPE_AF_CALIBRATION_1		0x31
+#define AR0830_OTPM_RECORD_TYPE_AF_CALIBRATION_2		0x32
+#define AR0830_OTPM_RECORD_TYPE_LSC_ILLUMINANT_1		0x34
+#define AR0830_OTPM_RECORD_TYPE_LSC_ILLUMINANT_2		0x35
+#define AR0830_OTPM_RECORD_TYPE_LSC_ILLUMINANT_3		0x36
+#define AR0830_OTPM_RECORD_TYPE_AWB_ILLUMINANT_1		0x37
+#define AR0830_OTPM_RECORD_TYPE_AWB_ILLUMINANT_2		0x38
+#define AR0830_OTPM_RECORD_TYPE_AWB_ILLUMINANT_3		0x39
+#define AR0830_OTPM_RECORD_TYPE_USER(n)				0x50
+#define AR0830_OTPM_RECORD_LENGTH(n)				((n) << 0)
+#define AR0830_OTPM_READ					CCI_REG16(0x334a)
+
+#define AR0830_OTPM_DATA					CCI_REG16(0x5000)
+#define AR0830_OTPM_DATA_LEN					512U
+
 //#define AR0144_LOCK_CONTROL					CCI_REG16(0x3010)
 //#define		AR0144_LOCK_CONTROL_VALUE				0xbeef
 //#define AR0144_COARSE_INTEGRATION_TIME_CB			CCI_REG16(0x3016)
@@ -460,9 +492,18 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 	return use_def ? def : NULL;
 }
 
-// /* -----------------------------------------------------------------------------
-//  * Hardware configuration
-//  */
+/* -----------------------------------------------------------------------------
+ * Hardware configuration
+ */
+
+#define ar0830_read_poll_timeout(sensor, addr, val, cond, sleep_us, timeout_us) \
+({ \
+	int __ret, __err; \
+	__ret = read_poll_timeout(cci_read, __err, __err || (cond), sleep_us, \
+				  timeout_us, false, (sensor)->regmap, addr, \
+				  &(val), NULL); \
+	__ret ? : __err; \
+})
 
 // static const u16 ar0830_rev4_optimized_sequencer[] = {
 // 	0x327f, 0x5780, 0x2730, 0x7e13, 0x8000, 0x157e, 0x1380, 0x000f,
@@ -690,15 +731,6 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 	__v4l2_ctrl_grab(sensor->link_freq, false);
 // 	return ret;
 // }
-
-#define ar0830_read_poll_timeout(sensor, addr, val, cond, sleep_us, timeout_us) \
-({ \
-	int __ret, __err; \
-	__ret = read_poll_timeout(cci_read, __err, __err || (cond), sleep_us, \
-				  timeout_us, false, (sensor)->regmap, addr, \
-				  &(val), NULL); \
-	__ret ? : __err; \
-})
 
 // static int ar0830_stop_streaming(struct ar0830 *sensor)
 // {
@@ -1870,6 +1902,50 @@ static const struct dev_pm_ops ar0830_pm_ops = {
 /* -----------------------------------------------------------------------------
  * Probe & remove
  */
+
+static int __maybe_unused ar0830_read_otpm(struct ar0830 *sensor,
+					   unsigned int type, u8 *data,
+					   unsigned int len)
+{
+	int ret = 0;
+	u64 val;
+
+	cci_write(sensor->regmap, AR0830_OTPM_RECORD,
+		  AR0830_OTPM_RECORD_TYPE(type), &ret);
+	cci_write(sensor->regmap, AR0830_OTPM_READ, 0x0400, &ret);
+	cci_write(sensor->regmap, AR0830_OTPM_CTRL,
+		  AR0830_OTPM_CTRL_STANDBY_EN |
+		  AR0830_OTPM_CTRL_SINGLE_RECORD_ONLY |
+		  AR0830_OTPM_CTRL_AUTO_RD_START, &ret);
+
+	if (ret) {
+		dev_err(sensor->dev, "Failed to initiate OTPM read: %d\n", ret);
+		return ret;
+	}
+
+	ret = ar0830_read_poll_timeout(sensor, AR0830_OTPM_CTRL, val,
+				       val & AR0830_OTPM_CTRL_AUTO_RD_END, 2000,
+				       2000000);
+	if (ret) {
+		dev_err(sensor->dev, "%s while reading OTPM (%d)\n",
+			ret == -ETIMEDOUT ? "timeout" : "error", ret);
+		return ret;
+	}
+
+	if (!(val & AR0830_OTPM_CTRL_AUTO_RD_SUCCESS)) {
+		dev_err(sensor->dev, "OTPM read failed\n");
+		return -EIO;
+	}
+
+	len = min(len, AR0830_OTPM_DATA_LEN);
+	ret = regmap_raw_read(sensor->regmap, AR0830_OTPM_DATA, data, len);
+	if (ret) {
+		dev_err(sensor->dev, "OTPM buffer read failed\n");
+		return ret;
+	}
+
+	return 0;
+}
 
 static int ar0830_identify_device(struct ar0830 *sensor)
 {
