@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /*
- * Copyright (C) 2024 Ideas on Board Oy
+ * Copyright (C) 2025 Ideas on Board Oy
  * Author: Laurent Pinchart <laurent.pinchart@ideasonboard.com>
- *
- * Sequencer and undocumented register tables from eyeSight Technologies,
- * Copyright (C) 2018 eyeSight Technologies Ltd.
  */
 
 /*
@@ -13,8 +10,6 @@
  * - Use grouped parameter hold to update controls atomically
  * - Expose debug information through debugfs (FRAME_COUNT, FRAME_STATUS, ...)
  * - Make MIPI D-PHY timings configurable
- * - Program additional parallel interface parameters (slew rates, polarities,
- *   ...)
  * - Expose additional controls (in particular the temperature sensor and the
  *   on-chip black level correction)
  * - Make binning configurable
@@ -27,9 +22,10 @@
 #include <linux/errno.h>
 #include <linux/gpio/consumer.h>
 #include <linux/i2c.h>
-#include <linux/ktime.h>
 #include <linux/log2.h>
+#include <linux/math.h>
 #include <linux/module.h>
+#include <linux/phy/phy-mipi-dphy.h>
 #include <linux/pm_runtime.h>
 #include <linux/property.h>
 #include <linux/regmap.h>
@@ -51,6 +47,10 @@
 #define AR0830_MODEL_ID						0x0553
 
 #define AR0830_REVISION_NUMBER					CCI_REG16(0x0020)
+#define AR0830_REVISION_NUMBER_AS				0x0006
+#define AR0830_REVISION_NUMBER_ES				0x0116
+#define AR0830_REVISION_NUMBER_ES_1200MHZ			0x0216
+#define AR0830_REVISION_NUMBER_ES_MP_900MHZ			0x0316
 #define AR0830_CUSTOMER_REV					CCI_REG16(0x0022)
 #define AR0830_CUSTOMER_REV_MINOR_REV(n)			(((n) & GENMASK(13, 10)) >> 10)
 #define AR0830_CUSTOMER_REV_CRA(n)				(((n) & GENMASK(9, 7)) >> 7)
@@ -60,9 +60,13 @@
 #define AR0830_CUSTOMER_REV_CFA_RGB_IR				2
 #define AR0830_CUSTOMER_REV_CREV(n)				((n) & GENMASK(3, 0))
 
+/* Fields for CCS_R_CSI_DATA_FORMAT */
+#define AR0830_CSI_DATA_FORMAT_IN(n)				((n) << 8)
+#define AR0830_CSI_DATA_FORMAT_OUT(n)				((n) << 0)
+
 /* Bounds for CCS_R_FRAME_LENGTH_LINES and CCS_R_LINE_LENGTH_PCK */
-#define	AR0830_MAX_FRAME_LENGTH_LINES				65535
-#define	AR0830_MAX_LINE_LENGTH_PCK				65520
+#define AR0830_MAX_FRAME_LENGTH_LINES				65535
+#define AR0830_MAX_LINE_LENGTH_PCK				65520
 
 /* Extension to CCS_R_TEST_PATTERN_MODE */
 #define AR0830_TEST_PATTERN_MODE_MARCHING_1S			BIT(8)
@@ -99,43 +103,58 @@
 #define AR0830_OTPM_RECORD_LENGTH(n)				((n) << 0)
 #define AR0830_OTPM_READ					CCI_REG16(0x334a)
 
+#define AR0830_PIX_DEF_CORR					CCI_REG16(0x3980)
+#define AR0830_PDC_1D_DDC_EN					BIT(1)
+#define AR0830_PDC_1D_NEW_FUSE_EN				BIT(0)
+#define AR0830_PDC_DYN_EDGE_THRESH				CCI_REG16(0x3982)
+#define AR0830_PDC_DYN_LO_DEFECT_THRESH				CCI_REG16(0x3984)
+#define AR0830_PDC_DYN_HI_DEFECT_THRESH				CCI_REG16(0x3986)
+
+#define AR0830_FRAME_PREAMBLE					CCI_REG16(0x3ec0)
+#define AR0830_LINE_PREAMBLE					CCI_REG16(0x3ec2)
+#define AR0830_EMBEDDED_DATA_CTRL				CCI_REG16(0x3ec6)
+#define AR0830_EMBEDDED_DATA_SEL_ED				(0 << 1)
+#define AR0830_EMBEDDED_DATA_SEL_ED_STATS			(7 << 1)
+#define AR0830_EMBEDDED_DATA_EN					BIT(0)
+#define AR0830_MIPI_TIMING_0					CCI_REG16(0x3f02)
+#define AR0830_MIPI_T_HS_PREPARE(n)				((n) << 12)
+#define AR0830_MIPI_T_HS_ZERO(n)				((n) << 6)
+#define AR0830_MIPI_T_HS_TRAIL(n)				((n) << 1)
+#define AR0830_MIPI_TIMING_1					CCI_REG16(0x3f04)
+#define AR0830_MIPI_T_CLK_PREPARE(n)				((n) << 12)
+#define AR0830_MIPI_T_CLK_ZERO(n)				((n) << 5)
+#define AR0830_MIPI_T_CLK_TRAIL(n)				((n) << 0)
+#define AR0830_MIPI_TIMING_2					CCI_REG16(0x3f06)
+#define AR0830_MIPI_T_CLK_PRE(n)				((n) << 6)
+#define AR0830_MIPI_T_CLK_POST(n)				((n) << 0)
+#define AR0830_MIPI_TIMING_3					CCI_REG16(0x3f08)
+#define AR0830_MIPI_T_LPX(n)					((n) << 7)
+#define AR0830_MIPI_T_WAKE_UP(n)				((n) << 0)
+#define AR0830_MIPI_TIMING_4					CCI_REG16(0x3f0a)
+#define AR0830_MIPI_CONT_TX_CLK					BIT(15)
+#define AR0830_MIPI_HEAVY_LP_LOAD_IN				BIT(14)
+#define AR0830_MIPI_HRES_IN					BIT(13)
+#define AR0830_MIPI_T_HS_EXIT(n)				((n) << 7)
+#define AR0830_MIPI_T_INIT(n)					((n) << 0)
+#define AR0830_MIPI_TIMING_5					CCI_REG16(0x3f0c)
+#define AR0830_MIPI_T_BGAP(n)					((n) << 0)
+#define AR0830_MIPI_INIT_CALIBRATION_TSKEWCAL			CCI_REG16(0x3f1c)
+#define AR0830_MIPI_PHY_TRIM_LSB				CCI_REG16(0x3f1e)
+#define AR0830_MIPI_PHY_TRIM_MSB				CCI_REG16(0x3f20)
+
+#define AR0830_OTPM_REGULATOR_CTRL				CCI_REG16(0x3f7c)
+#define AR0830_OTPM_REGULATOR_CTRL_OFF				BIT(0)
+
+#define AR0830_DYNAMIC_SEQUENCER_DATA				CCI_REG16(0x4000)
+
 #define AR0830_OTPM_DATA					CCI_REG16(0x5000)
 #define AR0830_OTPM_DATA_LEN					512U
 
 
 
-#define AR0830_RESET_REGISTER					CCI_REG16(0x301a)
-#define		AR0830_FORCED_PLL_ON					BIT(11)
-#define		AR0830_RESTART_BAD					BIT(10)
-#define		AR0830_GPI_EN						BIT(8)
-#define		AR0830_LOCK_REG						BIT(3)
-#define		AR0830_RESTART						BIT(1)
-#define		AR0830_RESET						BIT(0)
-#define AR0830_MODE_SELECT					CCI_REG8(0x0100)
-#define		AR0830_MODE_STREAM					BIT(0)
-#define AR0144_DATA_PEDESTAL					CCI_REG16(0x301e)
-#define AR0144_ROW_SPEED					CCI_REG16(0x3028)
-#define		AR0144_ROW_SPEED_HALF_CLK				BIT(4)
-#define AR0144_FRAME_STATUS					CCI_REG16(0x303c)
-#define		AR0144_PLL_LOCKED					BIT(3)
-#define		AR0144_FRAME_START_DURING_GPH				BIT(2)
-#define		AR0144_STANDBY_STATUS					BIT(1)
-#define		AR0144_FRAMESYNC					BIT(0)
-#define AR0144_EXTRA_DELAY					CCI_REG16(0x3042)
 #define AR0144_SMIA_TEST					CCI_REG16(0x3064)
 #define		AR0144_EMBEDDED_DATA					BIT(8)
 #define		AR0144_STATS_EN						BIT(7)
-#define AR0144_CTX_WR_DATA_REG					CCI_REG16(0x3066)
-#define AR0144_CTX_RD_DATA_REG					CCI_REG16(0x3068)
-#define AR0144_DATAPATH_SELECT					CCI_REG16(0x306e)
-#define		AR0144_SLEW_RATE_CTRL_PARALLEL(n)			(((n) & 7) << 13)
-#define		AR0144_SLEW_RATE_CTRL_PARALLEL_MASK			GENMASK(15, 13)
-#define		AR0144_SLEW_RATE_CTRL_PIXCLK(n)				(((n) & 7) << 10)
-#define		AR0144_SLOW_RATE_CTRL_PIXCLK_MASK			GENMASK(12, 10)
-#define		AR0144_SPECIAL_LINE_VALID_NORMAL			(0U << 0)
-#define		AR0144_SPECIAL_LINE_VALID_CONTINUOUS			(1U << 0)
-#define		AR0144_SPECIAL_LINE_VALID_CONTINUOUS_XOR		(2U << 0)
-#define AR0144_OPERATION_MODE_CTRL				CCI_REG16(0x3082)
 #define AR0144_SEQ_DATA_PORT					CCI_REG16(0x3086)
 #define AR0144_SEQ_CTRL_PORT					CCI_REG16(0x3088)
 #define		AR0144_SEQUENCER_STOPPED				BIT(15)
@@ -151,97 +170,12 @@
 #define		AR0144_PLL_COMPLETE_BYPASS				BIT(14)
 #define		AR0144_PIXCLK_ON					BIT(8)
 #define		AR0144_MONO_CHROME_OPERATION				BIT(7)
-#define AR0144_TEMPSENS_DATA_REG				CCI_REG16(0x30b2)
-#define AR0144_TEMPSENS_CTRL_REG				CCI_REG16(0x30b4)
-#define		AR0144_RETRIGGER_THRESHOLD(n)				((n) << 6)
-#define		AR0144_RETRIGGER_THRESHOLD_MASK				GENMASK(15, 6)
-#define		AR0144_TEMP_CLEAR_VALUE					BIT(5)
-#define		AR0144_TEMP_START_CONVERSION				BIT(4)
-#define		AR0144_TEMPSENS_POWER_ON				BIT(0)
-#define AR0144_TEMPSENS_CALIB1					CCI_REG16(0x30c6)
-#define AR0144_TEMPSENS_CALIB2					CCI_REG16(0x30c8)
-#define AR0144_GRR_CONTROL1					CCI_REG16(0x30ce)
-#define AR0144_NOISE_PEDESTAL					CCI_REG16(0x30fe)
-#define AR0144_DELTA_DK_CONTROL					CCI_REG16(0x3180)
-#define		AR0144_DELTA_DK_SUB_EN					BIT(15)
-#define		AR0144_DELTA_DK_EVERY_FRAME				BIT(14)
-#define		AR0144_DELTA_DK_RECALC					BIT(13)
-#define		AR0144_DELTA_DK_GRADIENT_REMOVAL			BIT(10)
-#define AR0144_DATA_FORMAT_BITS					CCI_REG16(0x31ac)
-#define		AR0144_DATA_FORMAT_IN(n)				((n) << 8)
-#define		AR0144_DATA_FORMAT_OUT(n)				((n) << 0)
 #define AR0144_SERIAL_FORMAT					CCI_REG16(0x31ae)
 #define		AR0144_NUM_LANES(n)					(n)
 #define		AR0144_NUM_LANES_MASK					GENMASK(1, 0)
-#define AR0144_FRAME_PREAMBLE					CCI_REG16(0x31b0)
-#define AR0144_LINE_PREAMBLE					CCI_REG16(0x31b2)
-#define AR0144_MIPI_TIMING_0					CCI_REG16(0x31b4)
-#define		AR0144_T_HS_PREPARE(n)					((n) << 12)
-#define		AR0144_T_HS_ZERO(n)					((n) << 8)
-#define		AR0144_T_HS_TRAIL(n)					((n) << 4)
-#define		AR0144_T_CLK_TRAIL(n)					((n) << 0)
-#define AR0144_MIPI_TIMING_1					CCI_REG16(0x31b6)
-#define		AR0144_T_CLK_PREPARE(n)					((n) << 12)
-#define		AR0144_T_HS_EXIT(n)					((n) << 6)
-#define		AR0144_T_CLK_ZERO(n)					((n) << 0)
-#define AR0144_MIPI_TIMING_2					CCI_REG16(0x31b8)
-#define		AR0144_T_BGAP(n)					((n) << 12)
-#define		AR0144_T_CLK_PRE(n)					((n) << 6)
-#define		AR0144_T_CLK_POST(n)					((n) << 0)
-#define AR0144_MIPI_TIMING_3					CCI_REG16(0x31ba)
-#define		AR0144_T_LPX(n)						((n) << 7)
-#define		AR0144_T_WAKE_UP(n)					((n) << 0)
-#define AR0144_MIPI_TIMING_4					CCI_REG16(0x31bc)
-#define		AR0144_CONT_TX_CLK					BIT(15)
-#define		AR0144_HEAVY_LP_LOAD					BIT(14)
-#define		AR0144_T_INIT(n)					((n) << 0)
-#define AR0144_SERIAL_CONFIG_STATUS				CCI_REG16(0x31be)
-#define AR0144_SERIAL_CONTROL_STATUS				CCI_REG16(0x31c6)
-#define		AR0144_FRAMER_TEST_MODE					BIT(7)
-#define AR0144_SERIAL_CRC_0					CCI_REG16(0x31c8)
-#define AR0144_STAT_FRAME_ID					CCI_REG16(0x31d2)
-#define AR0144_I2C_WRT_CHEKCSUM					CCI_REG16(0x31d6)
-#define AR0144_SERIAL_TEST					CCI_REG16(0x31d8)
-#define		AR0144_TEST_LANE_EN(n)					((n) << 8)
-#define		AR0144_TEST_LANE_EN_MASK				GENMASK(11, 8)
-#define		AR0144_TEST_MODE_LP00					(0 << 4)
-#define		AR0144_TEST_MODE_LP11					(1 << 4)
-#define		AR0144_TEST_MODE_HS0					(2 << 4)
-#define		AR0144_TEST_MODE_HS1					(3 << 4)
-#define		AR0144_TEST_MODE_SQUARE_HALF				(4 << 4)
-#define		AR0144_TEST_MODE_SQUARE_FULL				(5 << 4)
-#define		AR0144_TEST_MODE_SQUARE_LP				(6 << 4)
-#define		AR0144_TEST_MODE_PRBS31					(7 << 4)
-#define		AR0144_TEST_MODE_PRBS9					(8 << 4)
-#define		AR0144_TEST_MODE_MASK					GENMASK(7, 0)
-#define AR0144_PIX_DEF_1D					CCI_REG16(0x31e0)
-#define		AR0144_PIX_DEF_1D_DDC_EN				BIT(3)
-#define		AR0144_PIX_DEF_CORRECTION_MODE				BIT(1)
-#define		AR0144_PIX_DEF_ENABLE					BIT(0)
-#define AR0144_HORIZONTAL_CURSOR_POSITION			CCI_REG16(0x31e8)
-#define AR0144_VERTICAL_CURSOR_POSITION				CCI_REG16(0x31ea)
-#define AR0144_HORIZONTAL_CURSOR_WIDTH				CCI_REG16(0x31ec)
-#define AR0144_VERTICAL_CURSOR_WIDTH				CCI_REG16(0x31ee)
-#define AR0144_CCI_IDS						CCI_REG16(0x31fc)
-#define AR0144_LED_FLASH_CONTROL				CCI_REG16(0x3270)
-#define		AR0144_LED_FLASH_EN					BIT(8)
-#define		AR0144_LED_DELAY(n)					((n) << 0)
-#define		AR0144_LED_DELAY_MASK					GENMASK(7, 0)
-#define AR0144_MIPI_TEST_CNTRL					CCI_REG16(0x3338)
-#define AR0144_MIPI_COMPRESS_8_DATA_TYPE			CCI_REG16(0x333a)
-#define AR0144_MIPI_COMPRESS_7_DATA_TYPE			CCI_REG16(0x333c)
-#define AR0144_MIPI_COMPRESS_6_DATA_TYPE			CCI_REG16(0x333e)
-#define AR0144_MIPI_JPEG_PN9_DATA_TYPE				CCI_REG16(0x3340)
 #define AR0144_MIPI_CNTRL					CCI_REG16(0x3354)
 #define		AR0144_CHAN_NUM(n)					((n) << 6)
 #define		AR0144_DATA_TYPE_XMIT(n)				((n) << 0)
-#define AR0144_MIPI_TEST_PATTERN_CNTRL				CCI_REG16(0x3356)
-#define AR0144_MIPI_TEST_PATTERN_STATUS				CCI_REG16(0x3358)
-#define AR0144_DIGITAL_CTRL_1					CCI_REG16(0x3786)
-#define		AR0144_LSB_ALIGN_PARA_OUT				BIT(5)
-#define		AR0144_USE_1FRAME_SYNCED				BIT(4)
-#define		AR0144_PLL_TEST_MODE					BIT(3)
-#define		AR0144_DRIVE_PIX_CLK					BIT(0)
 
 /*
  * The pixel array contains 3856x2176 optically transparent pixels, including 8
@@ -286,8 +220,14 @@ enum ar0830_stream_ids {
 	AR0830_STREAM_EDATA,
 };
 
+enum ar0830_cfa {
+	AR0830_CFA_RGB,
+	AR0830_CFA_MONO,
+	AR0830_CFA_RGB_IR,
+};
+
 struct ar0830_model {
-	bool mono;
+	enum ar0830_cfa cfa;
 };
 
 struct ar0830_format_info {
@@ -298,15 +238,15 @@ struct ar0830_format_info {
 };
 
 static const struct ar0830_model ar0830_model_rgb = {
-	.mono = false,
+	.cfa = AR0830_CFA_RGB,
 };
 
 static const struct ar0830_model ar0830_model_mono = {
-	.mono = true,
+	.cfa = AR0830_CFA_MONO,
 };
 
 static const struct ar0830_model ar0830_model_rgb_ir = {
-	.mono = false,
+	.cfa = AR0830_CFA_RGB_IR,
 };
 
 /*
@@ -415,266 +355,388 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 	__ret ? : __err; \
 })
 
-// static const u16 ar0830_rev4_optimized_sequencer[] = {
-// 	0x327f, 0x5780, 0x2730, 0x7e13, 0x8000, 0x157e, 0x1380, 0x000f,
-// 	0x8190, 0x1643, 0x163e, 0x4522, 0x0937, 0x8190, 0x1643, 0x167f,
-// 	0x9080, 0x0038, 0x7f13, 0x8023, 0x3b7f, 0x9345, 0x0280, 0x007f,
-// 	0xb08d, 0x667f, 0x9081, 0x923c, 0x1635, 0x7f93, 0x4502, 0x8000,
-// 	0x7fb0, 0x8d66, 0x7f90, 0x8182, 0x3745, 0x0236, 0x8180, 0x4416,
-// 	0x3143, 0x7416, 0x787b, 0x7d45, 0x023d, 0x6445, 0x0a3d, 0x647e,
-// 	0x1281, 0x8037, 0x7f10, 0x450a, 0x3f74, 0x7e10, 0x7e12, 0x0f3d,
-// 	0xd27f, 0xd480, 0x2482, 0x9c03, 0x430d, 0x2d46, 0x4316, 0x5f16,
-// 	0x532d, 0x1660, 0x404c, 0x2904, 0x2984, 0x81e7, 0x816f, 0x170a,
-// 	0x81e7, 0x7f81, 0x5c0d, 0x5749, 0x5f53, 0x2553, 0x274d, 0x2bf8,
-// 	0x1016, 0x4c09, 0x2bb8, 0x2b98, 0x4e11, 0x5367, 0x4001, 0x605c,
-// 	0x095c, 0x1b40, 0x0245, 0x0045, 0x8029, 0xb67f, 0x8040, 0x047f,
-// 	0x8841, 0x095c, 0x0b29, 0xb241, 0x0c40, 0x0340, 0x135c, 0x0341,
-// 	0x1117, 0x125f, 0x2b90, 0x2b80, 0x816f, 0x4010, 0x4101, 0x5327,
-// 	0x4001, 0x6029, 0xa35f, 0x4d1c, 0x1702, 0x81e7, 0x2983, 0x4588,
-// 	0x4021, 0x7f8a, 0x4039, 0x4580, 0x2440, 0x087f, 0x885d, 0x5367,
-// 	0x2992, 0x8810, 0x2b04, 0x8916, 0x5c43, 0x8617, 0x0b5c, 0x038a,
-// 	0x484d, 0x4e2b, 0x804c, 0x0b41, 0x9f81, 0x6f41, 0x1040, 0x0153,
-// 	0x2740, 0x0160, 0x2983, 0x2943, 0x5c05, 0x5f4d, 0x1c81, 0xe745,
-// 	0x0281, 0x807f, 0x8041, 0x0a91, 0x4416, 0x092f, 0x7e37, 0x8020,
-// 	0x307e, 0x3780, 0x2015, 0x7e37, 0x8020, 0x0343, 0x164a, 0x0a43,
-// 	0x160b, 0x4316, 0x8f43, 0x1690, 0x4316, 0x7f81, 0x450a, 0x4130,
-// 	0x7f83, 0x5d29, 0x4488, 0x102b, 0x0453, 0x2d40, 0x3045, 0x0240,
-// 	0x087f, 0x8053, 0x2d89, 0x165c, 0x4586, 0x170b, 0x5c05, 0x8a60,
-// 	0x4b91, 0x4416, 0x0915, 0x3dff, 0x3d87, 0x7e3d, 0x7e19, 0x8000,
-// 	0x8b1f, 0x2a1f, 0x83a2, 0x7e11, 0x7516, 0x3345, 0x0a7f, 0x5380,
-// 	0x238c, 0x667f, 0x1381, 0x8414, 0x8180, 0x313d, 0x6445, 0x2a3d,
-// 	0xd27f, 0x4480, 0x2494, 0x3dff, 0x3d4d, 0x4502, 0x7fd0, 0x8000,
-// 	0x8c66, 0x7f90, 0x8194, 0x3f44, 0x1681, 0x8416, 0x2c2c, 0x2c2c,
-// };
+static const u16 ar0830_sequencer_10bit_900mhz[] = {
+	0x011b, 0x212a, 0x45ff, 0xffff, 0x0810, 0x0225, 0x108f, 0x3003,
+	0x92f0, 0x0097, 0x30d8, 0xf007, 0x919a, 0xf001, 0x99f0, 0x0285,
+	0xf000, 0x30c0, 0xf004, 0x8b89, 0xf007, 0x9cf0, 0x0082, 0x3018,
+	0x8bb1, 0xf001, 0xb6f0, 0x0021, 0x58f0, 0x0f99, 0xf000, 0x98f0,
+	0x03a2, 0xf003, 0xa296, 0xb4f0, 0x029d, 0xf004, 0xa1f0, 0x20a1,
+	0xf004, 0x9df0, 0x008b, 0xf000, 0x1009, 0x83f0, 0x0088, 0xf002,
+	0x3600, 0xf003, 0x9088, 0xf004, 0x3600, 0x83f0, 0x138b, 0xf014,
+	0xa3f0, 0x03a3, 0xf004, 0x9df0, 0x04a1, 0xf020, 0xa1f0, 0x5821,
+	0xedb4, 0x40c2, 0xf000, 0x1ff6, 0xf001, 0x3003, 0x84f0, 0x008b,
+	0xf007, 0x86f0, 0x0086, 0xf005, 0x8080, 0x8202, 0x0887, 0x30c0,
+	0xf000, 0x3600, 0xf010, 0x3600, 0xf000, 0x30c0, 0x8702, 0x0882,
+	0x8080, 0xf000, 0x8202, 0x0887, 0x30c0, 0xf000, 0x3600, 0xf00f,
+	0x3600, 0xf000, 0x30c0, 0x8702, 0x0882, 0xf000, 0x80f0, 0x309f,
+	0xf027, 0x1300, 0xf01c, 0xb7e0, 0xf000, 0x0401, 0xf003, 0x82f0,
+	0x0302, 0x0885, 0xf015, 0x8587, 0xf033, 0x87f1, 0x8388, 0xf005,
+	0x88f0, 0x0189, 0xf000, 0x0048, 0xf002, 0x86f0, 0x0482, 0xf017,
+	0x8af0, 0x1780, 0xf004, 0xe0e0, 0xf000, 0x0401, 0xf015, 0x020c,
+	0xf016, 0x87f0, 0x0287, 0xf061, 0xe839, 0x20f0, 0x0534, 0x90f0,
+	0x0032, 0x48f0, 0x0039, 0x20f0, 0x0e39, 0x20f0, 0x0032, 0x48f0,
+	0x0034, 0x90f0, 0x05c1, 0x1bf0, 0x0439, 0x20f0, 0x03b0, 0xf000,
+	0x0208, 0xf0aa, 0xb0f0, 0x1ce9, 0x8a00, 0x05f0, 0x93e0, 0xe0e0,
+	0xf063, 0x0830, 0x0205, 0x108f, 0x3003, 0x92f0, 0x0097, 0x30d8,
+	0xf007, 0x919a, 0xf001, 0x99f0, 0x0285, 0xf000, 0x30c0, 0xf004,
+	0x8b89, 0xf007, 0x9cf0, 0x0082, 0x3018, 0x8bb1, 0xf001, 0xb6f0,
+	0x009c, 0xf00f, 0x99f0, 0x0098, 0xf000, 0x2148, 0xf001, 0xa2f0,
+	0x03a2, 0x96b4, 0xf002, 0x9df0, 0x04a1, 0xf020, 0xa1f0, 0x049d,
+	0xf000, 0x8bf0, 0x0010, 0x0983, 0xf000, 0x88f0, 0x0236, 0x00f0,
+	0x0390, 0x88f0, 0x0436, 0x0083, 0xf013, 0x8bf0, 0x14a3, 0xf003,
+	0xa3f0, 0x049d, 0xf004, 0xa1f0, 0x20a1, 0xf057, 0x21ed, 0xb440,
+	0xc284, 0x1ff6, 0x0840, 0xf000, 0x3003, 0x86f0, 0x0080, 0x8082,
+	0x0208, 0x8736, 0xc0f0, 0x0236, 0xc087, 0x0208, 0x8280, 0x8082,
+	0x0208, 0x8736, 0xc0f0, 0x0236, 0xc087, 0x0208, 0x8280, 0x8082,
+	0x0208, 0x8736, 0xc0f0, 0x0236, 0xc087, 0x0208, 0x8280, 0x8082,
+	0x0208, 0x8736, 0xc0f0, 0x0236, 0xc087, 0x9ff0, 0x0002, 0x0df0,
+	0x1313, 0x00f0, 0x1cb7, 0xe0e0, 0xf013, 0x80f0, 0x3102, 0x3410,
+	0xcf30, 0x03f0, 0x00b2, 0x30c0, 0x3018, 0x97b5, 0xf004, 0x91f0,
+	0x009a, 0xf001, 0x99f0, 0x0330, 0x18f0, 0x0085, 0xf000, 0x30c0,
+	0x9e40, 0x4220, 0x1889, 0x4104, 0x82a0, 0xf002, 0x8b9c, 0xf010,
+	0x99f0, 0x0098, 0xf003, 0xa296, 0xf001, 0xb4a2, 0xf004, 0x9df0,
+	0x04a1, 0xf028, 0x8ba1, 0x1009, 0x83f0, 0x0136, 0x00f0, 0x009d,
+	0x88f0, 0x0888, 0xf000, 0x3600, 0x8390, 0xf096, 0x8bf0, 0x0ca3,
+	0xf003, 0xa3f0, 0x049d, 0xf004, 0xa1f0, 0x20a1, 0xf057, 0x9db4,
+	0xf015, 0x8b91, 0x848e, 0xf01e, 0xb8f1, 0x9fb2, 0xf060, 0xa6b9,
+	0x848e, 0xf004, 0x0202, 0xf015, 0xb2f0, 0x0691, 0x83b8, 0xf000,
+	0x3600, 0xf00d, 0x3600, 0x83f0, 0x029c, 0xf008, 0x9cf0, 0x128b,
+	0xf006, 0x3018, 0xa3f0, 0x04a3, 0xf003, 0x9df0, 0x7e30, 0x189d,
+	0xf002, 0x8bf0, 0x0082, 0xf004, 0x30c0, 0xf014, 0x30c0, 0xf004,
+	0x82f0, 0x0d90, 0xf002, 0x8bf0, 0x018c, 0x8ff0, 0x3e30, 0x18a2,
+	0xf003, 0xa2f0, 0x049d, 0xf036, 0x9df0, 0x0a30, 0x1889, 0xb5f0,
+	0x018b, 0xf002, 0x97f0, 0x0017, 0xa621, 0xcd40, 0xc230, 0x0710,
+	0x4984, 0xf00c, 0x80f0, 0x1486, 0xf000, 0x86f0, 0x0c80, 0x8283,
+	0x8730, 0xc036, 0x00f0, 0x1030, 0xc036, 0x0087, 0x8382, 0x8080,
+	0xf000, 0x8283, 0x8730, 0xc036, 0x00f0, 0x0f30, 0xc0f0, 0x0036,
+	0x0087, 0x8382, 0xf000, 0x80f1, 0xc5b8, 0xf00d, 0xb7f0, 0x019f,
+	0xf02b, 0x1300, 0xb981, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0, 0xe0e0,
+	0xe0e0, 0xe0e0, 0xe0e0,
+};
 
-// static const struct cci_reg_sequence ar0830_rev4_recommended_settings[] = {
-// 	{ CCI_REG16(0x3ed6), 0x3cb5 },
-// 	{ CCI_REG16(0x3ed8), 0x8765 },
-// 	{ CCI_REG16(0x3eda), 0x8888 },
-// 	{ CCI_REG16(0x3edc), 0x97ff },
-// 	{ CCI_REG16(0x3ef8), 0x6522 },
-// 	{ CCI_REG16(0x3efa), 0x2222 },
-// 	{ CCI_REG16(0x3efc), 0x6666 },
-// 	{ CCI_REG16(0x3f00), 0xaa05 },
-// 	{ CCI_REG16(0x3ee2), 0x180e },
-// 	{ CCI_REG16(0x3ee4), 0x0808 },
-// 	{ CCI_REG16(0x3eea), 0x2a09 },
-// 	{ CCI_REG16(0x3092), 0x00cf },
-// 	{ CCI_REG16(0x3268), 0x0030 },
-// 	{ CCI_REG16(0x3f4a), 0x0f70 },
-// 	{ CCI_REG16(0x3ef6), 0x804d },
-// 	{ CCI_REG16(0x30ba), 0x7623 },
-// 	{ CCI_REG16(0x3176), 0x0480 },
-// 	{ CCI_REG16(0x3178), 0x0480 },
-// 	{ CCI_REG16(0x317a), 0x0480 },
-// 	{ CCI_REG16(0x317c), 0x0480 },
+static const struct cci_reg_sequence ar0830_analog_setup[] = {
+	{ CCI_REG16(0x44c6), 0x54e2 },
+	{ CCI_REG16(0x44c4), 0x0fd3 },
+	{ CCI_REG16(0x44ba), 0x3349 },
+};
 
-// 	/*
-// 	 * Additional settings, initial part of the hardcoded PLL
-// 	 * initialization table.
-// 	 */
-// 	{ CCI_REG16(0x3080), 0x0000 },
-// 	{ CCI_REG16(0x3182), 0x002e },
-// 	{ CCI_REG16(0x3184), 0x1665 },
-// 	{ CCI_REG16(0x3186), 0x110e },
-// 	{ CCI_REG16(0x3188), 0x2047 },
-// 	{ CCI_REG16(0x318a), 0x0105 },
-// 	{ CCI_REG16(0x318c), 0x0004 },
-// };
+static const struct cci_reg_sequence ar0830_pdc_config_rgb[] = {
+	{ AR0830_PDC_DYN_EDGE_THRESH, 0xac70 },
+	{ AR0830_PDC_DYN_LO_DEFECT_THRESH, 0xfa98 },
+	{ AR0830_PDC_DYN_HI_DEFECT_THRESH, 0xfc3f },
+};
 
-// static int ar0830_configure_pll(struct ar0830 *sensor)
-// {
-// 	int ret = 0;
+static const struct cci_reg_sequence ar0830_pdc_config_mono[] = {
+	{ AR0830_PDC_DYN_EDGE_THRESH, 0xac20 },
+	{ AR0830_PDC_DYN_LO_DEFECT_THRESH, 0x8040 },
+	{ AR0830_PDC_DYN_HI_DEFECT_THRESH, 0x6040 },
+};
 
-// 	cci_write(sensor->regmap, AR0830_PRE_PLL_CLK_DIV,
-// 		  sensor->pll.vt_fr.pre_pll_clk_div, &ret);
-// 	cci_write(sensor->regmap, AR0830_PLL_MULTIPLIER,
-// 		  sensor->pll.vt_fr.pll_multiplier, &ret);
-// 	cci_write(sensor->regmap, AR0830_VT_PIX_CLK_DIV,
-// 		  sensor->pll.vt_bk.pix_clk_div, &ret);
-// 	cci_write(sensor->regmap, AR0830_VT_SYS_CLK_DIV,
-// 		  sensor->pll.vt_bk.sys_clk_div, &ret);
-// 	cci_write(sensor->regmap, AR0830_OP_PIX_CLK_DIV,
-// 		  sensor->pll.op_bk.pix_clk_div, &ret);
-// 	cci_write(sensor->regmap, AR0830_OP_SYS_CLK_DIV,
-// 		  sensor->pll.op_bk.sys_clk_div, &ret);
+static const struct cci_reg_sequence ar0830_pixel_settings_fast[] = {
+	/* Improve Pixel FPN and Dark Shading for LLPCK < 0x2340 */
+	{ CCI_REG16(0x3284), 0x8100 },
+	{ CCI_REG16(0x44f4), 0x2a2a },
+	{ CCI_REG16(0x44f6), 0x8b2b },
+	{ CCI_REG16(0x44f8), 0x6462 },
+	{ CCI_REG16(0x4062), 0xf016 },
+	{ CCI_REG16(0x40ce), 0x1d9f },
+	{ CCI_REG16(0x549e), 0x14e3 },
+};
 
-// 	/* Wait 1ms for the PLL to lock. */
-// 	fsleep(1000);
+static const struct cci_reg_sequence ar0830_pixel_settings_slow[] = {
+	/* Improve Pixel FPN and Dark Shading for LLPCK >= 0x2340 */
+	{ CCI_REG16(0x3284), 0x8100 },
+	{ CCI_REG16(0x44f4), 0x2a2a },
+	{ CCI_REG16(0x44f6), 0x8b2b },
+	{ CCI_REG16(0x44f8), 0x6462 },
+	{ CCI_REG16(0x4062), 0xf016 },
+	{ CCI_REG16(0x40cc), 0x80f2 },
+	{ CCI_REG16(0x40ce), 0x479f },
+	{ CCI_REG16(0x549e), 0x14e3 },
+};
 
-// 	return ret;
-// }
+static int ar0830_configure_pll(struct ar0830 *sensor)
+{
+	int ret = 0;
 
-// static int ar0830_configure_parallel(struct ar0830 *sensor,
-// 				     const struct ar0830_format_info *info)
-// {
-// 	return cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, 0x0200, NULL);
-// }
+	cci_write(sensor->regmap, CCS_R_PRE_PLL_CLK_DIV,
+		  sensor->pll.vt_fr.pre_pll_clk_div, &ret);
+	cci_write(sensor->regmap, CCS_R_PLL_MULTIPLIER,
+		  sensor->pll.vt_fr.pll_multiplier, &ret);
+	cci_write(sensor->regmap, CCS_R_VT_PIX_CLK_DIV,
+		  sensor->pll.vt_bk.pix_clk_div, &ret);
+	cci_write(sensor->regmap, CCS_R_VT_SYS_CLK_DIV,
+		  sensor->pll.vt_bk.sys_clk_div, &ret);
+	cci_write(sensor->regmap, CCS_R_OP_PRE_PLL_CLK_DIV,
+		  sensor->pll.op_fr.pre_pll_clk_div, &ret);
+	cci_write(sensor->regmap, CCS_R_OP_PLL_MULTIPLIER,
+		  sensor->pll.op_fr.pll_multiplier, &ret);
+	cci_write(sensor->regmap, CCS_R_OP_PIX_CLK_DIV,
+		  sensor->pll.op_bk.pix_clk_div, &ret);
+	cci_write(sensor->regmap, CCS_R_OP_SYS_CLK_DIV,
+		  sensor->pll.op_bk.sys_clk_div, &ret);
 
-// static int ar0830_configure_mipi(struct ar0830 *sensor,
-// 				 const struct ar0830_format_info *info)
-// {
-// 	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
-// 	bool cont_clk = !(sensor->bus_cfg.bus.mipi_csi2.flags &
-// 			  V4L2_MBUS_CSI2_NONCONTINUOUS_CLOCK);
-// 	int ret = 0;
+	return ret;
+}
 
-// 	cci_write(sensor->regmap, AR0830_SERIAL_FORMAT, num_lanes | 0x0200,
-// 		  &ret);
+static int ar0830_configure_mipi(struct ar0830 *sensor,
+				 const struct ar0830_format_info *info)
+{
+	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
+	bool cont_clk = !(sensor->bus_cfg.bus.mipi_csi2.flags &
+			  V4L2_MBUS_CSI2_NONCONTINUOUS_CLOCK);
+	struct phy_configure_opts_mipi_dphy cfg;
+	unsigned int tskewcal;
+	unsigned int bgap;
+	int ret = 0;
 
-// 	cci_write(sensor->regmap, AR0830_MIPI_CNTRL,
-// 		  AR0830_CHAN_NUM(0) | AR0830_DATA_TYPE_XMIT(info->dt), &ret);
+	cci_write(sensor->regmap, AR0830_FRAME_PREAMBLE, 111, &ret);
+	cci_write(sensor->regmap, AR0830_LINE_PREAMBLE, 52, &ret);
 
-// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_0,
-// 		  AR0830_T_HS_PREPARE(2) | AR0830_T_HS_ZERO(6) |
-// 		  AR0830_T_HS_TRAIL(6) | AR0830_T_CLK_TRAIL(5), &ret);
-// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_1,
-// 		  AR0830_T_CLK_PREPARE(1) | AR0830_T_HS_EXIT(4) |
-// 		  AR0830_T_CLK_ZERO(14), &ret);
-// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_2,
-// 		  AR0830_T_BGAP(2) | AR0830_T_CLK_PRE(1) | AR0830_T_CLK_POST(7),
-// 		  &ret);
-// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_3,
-// 		  AR0830_T_LPX(2) | AR0830_T_WAKE_UP(5), &ret);
-// 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_4,
-// 		  AR0830_T_INIT(4) | (cont_clk ? AR0830_CONT_TX_CLK : 0),
-// 		  &ret);
+	/*
+	 * Compute the D-PHY timings. The PHY helper provides timings expressed
+	 * in time units (mostly picoseconds), convert them to OP pixel clock
+	 * units.
+	 */
+	phy_mipi_dphy_get_default_config_for_hsclk(sensor->pll.link_freq * 2,
+						   num_lanes, &cfg);
 
-// 	return ret;
-// }
+	/* cfg->clk_pre is the exception, and expressed in UIs. */
+	cfg.clk_pre = DIV_ROUND_UP(cfg.clk_pre, sensor->pll.op_bk.pix_clk_div);
 
-// static int ar0830_start_streaming(struct ar0830 *sensor,
-// 				  const struct v4l2_subdev_state *state)
-// {
-// 	const struct v4l2_mbus_framefmt *format;
-// 	const struct ar0830_format_info *info;
-// 	const struct v4l2_rect *crop;
-// 	const struct v4l2_rect *compose;
-// 	unsigned int bin_x, bin_y;
-// 	unsigned int i;
-// 	int ret = 0;
-// 	u16 val;
+#define AR0830_CONVERT_DPHY_PARAM(param, unit) \
+	DIV64_U64_ROUND_UP((u64)(param) * sensor->pll.op_bk.pix_clk_freq_hz, \
+			   unit)
 
-// 	/*
-// 	 * The link frequency cannot change during streaming. Grab it first, so
-// 	 * that it won't be set by the __v4l2_ctrl_handler_setup() call below.
-// 	 */
-// 	__v4l2_ctrl_grab(sensor->link_freq, true);
+	cfg.clk_post = AR0830_CONVERT_DPHY_PARAM(cfg.clk_post, PSEC_PER_SEC);
+	cfg.clk_prepare = AR0830_CONVERT_DPHY_PARAM(cfg.clk_prepare, PSEC_PER_SEC);
+	cfg.clk_trail = AR0830_CONVERT_DPHY_PARAM(cfg.clk_trail, PSEC_PER_SEC);
+	cfg.clk_zero = AR0830_CONVERT_DPHY_PARAM(cfg.clk_zero, PSEC_PER_SEC);
+	cfg.hs_exit = AR0830_CONVERT_DPHY_PARAM(cfg.hs_exit, PSEC_PER_SEC);
+	cfg.hs_prepare = AR0830_CONVERT_DPHY_PARAM(cfg.hs_prepare, PSEC_PER_SEC);
+	cfg.hs_trail = AR0830_CONVERT_DPHY_PARAM(cfg.hs_trail, PSEC_PER_SEC);
+	cfg.hs_zero = AR0830_CONVERT_DPHY_PARAM(cfg.hs_zero, PSEC_PER_SEC);
+	cfg.lpx = AR0830_CONVERT_DPHY_PARAM(cfg.lpx, PSEC_PER_SEC);
 
-// 	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-// 					      AR0830_STREAM_IMAGE);
-// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-// 	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-// 	info = ar0830_format_info(sensor, format->code, true);
+	/*
+	 * cfg->init and cfg->wakeup are expressed in microseconds, and T_INIT
+	 * and T_WAKEUP in 1024 and 8192 OP pix clock units respectively.
+	 */
+	cfg.init = AR0830_CONVERT_DPHY_PARAM(cfg.init, USEC_PER_SEC * 1024);
+	cfg.wakeup = AR0830_CONVERT_DPHY_PARAM(cfg.wakeup, USEC_PER_SEC * 8192);
 
-// 	/* Program the sequencer. */
-// 	cci_write(sensor->regmap, AR0830_SEQ_CTRL_PORT,
-// 		  AR0830_SEQUENCER_STOPPED | AR0830_ACCESS_ADDRESS(0), &ret);
-// 	for (i = 0; i < ARRAY_SIZE(ar0830_rev4_optimized_sequencer); ++i)
-// 		cci_write(sensor->regmap, AR0830_SEQ_DATA_PORT,
-// 			  ar0830_rev4_optimized_sequencer[i], &ret);
+	/*
+	 * T_BGAP is documented in publicly available datasheets for other
+	 * sensors as the time to enable the bandgap [regulator] before driving
+	 * the LP drivers. It is expressed in 512 OP pixel clock units, but the
+	 * hardware requirements are not documented. The values programmed in
+	 * the sensor seem to vary between 40µs and 45µs. Use the latter for
+	 * safety.
+	 */
+	bgap = AR0830_CONVERT_DPHY_PARAM(45, USEC_PER_SEC * 512);
 
-// 	ret = ar0830_configure_pll(sensor);
-// 	if (ret)
-// 		goto error;
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_0,
+		  AR0830_MIPI_T_HS_PREPARE(cfg.hs_prepare) |
+		  AR0830_MIPI_T_HS_ZERO(cfg.hs_zero) |
+		  AR0830_MIPI_T_HS_TRAIL(cfg.hs_trail), &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_1,
+		  AR0830_MIPI_T_CLK_PREPARE(cfg.clk_prepare) |
+		  AR0830_MIPI_T_CLK_ZERO(cfg.clk_zero) |
+		  AR0830_MIPI_T_CLK_TRAIL(cfg.clk_trail), &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_2,
+		  AR0830_MIPI_T_CLK_PRE(cfg.clk_pre) |
+		  AR0830_MIPI_T_CLK_POST(cfg.clk_post), &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_3,
+		  AR0830_MIPI_T_LPX(cfg.lpx) |
+		  AR0830_MIPI_T_WAKE_UP(cfg.wakeup), &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_4,
+		  (cont_clk ? AR0830_MIPI_CONT_TX_CLK : 0) |
+		  AR0830_MIPI_T_HS_EXIT(cfg.hs_exit) |
+		  AR0830_MIPI_T_INIT(cfg.init), &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_TIMING_5,
+		  AR0830_MIPI_T_BGAP(bgap), &ret);
 
-// 	cci_multi_reg_write(sensor->regmap, ar0830_rev4_recommended_settings,
-// 			    ARRAY_SIZE(ar0830_rev4_recommended_settings), &ret);
+	/*
+	 * The unit for TSKEWCAL is not specified, assume it is also expressed
+	 * in OP pix clock cycles. The minimum value required by the MIPI D-PHY
+	 * specification is 2^15 (32768) UIs.
+	 */
+	tskewcal = DIV_ROUND_UP(32768, sensor->pll.bits_per_pixel);
+	cci_write(sensor->regmap, AR0830_MIPI_INIT_CALIBRATION_TSKEWCAL,
+		  tskewcal, &ret);
 
-// 	cci_write(sensor->regmap, AR0830_DIGITAL_TEST,
-// 		  (sensor->model->mono ? AR0830_MONO_CHROME_OPERATION : 0) |
-// 		  0x0038, &ret);
+	cci_write(sensor->regmap, AR0830_MIPI_PHY_TRIM_MSB,
+		  0x8008, &ret);
 
-// 	cci_write(sensor->regmap, AR0830_DATA_FORMAT_BITS,
-// 		  AR0830_DATA_FORMAT_IN(info->bpp) |
-// 		  AR0830_DATA_FORMAT_OUT(info->bpp), &ret);
+	return ret;
+}
 
-// 	/* Analog crop rectangle, binning/skipping. */
-// 	cci_write(sensor->regmap, AR0830_X_ADDR_START, crop->left, &ret);
-// 	cci_write(sensor->regmap, AR0830_Y_ADDR_START, crop->top, &ret);
-// 	cci_write(sensor->regmap, AR0830_X_ADDR_END,
-// 		  crop->left + crop->width - 1, &ret);
-// 	cci_write(sensor->regmap, AR0830_Y_ADDR_END,
-// 		  crop->top + crop->height - 1, &ret);
+static int ar0830_start_streaming(struct ar0830 *sensor,
+				  const struct v4l2_subdev_state *state)
+{
+	const struct v4l2_mbus_framefmt *format;
+	const struct ar0830_format_info *info;
+	const struct v4l2_rect *crop;
+	const struct v4l2_rect *compose;
+	unsigned int bin_x, bin_y;
+	unsigned int i;
+	u64 revision;
+	int ret;
 
-// 	bin_x = crop->width / compose->width;
-// 	bin_y = crop->height / compose->height;
+	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					      AR0830_STREAM_IMAGE);
+	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+	info = ar0830_format_info(sensor, format->code, true);
 
-// 	cci_write(sensor->regmap, AR0830_X_ODD_INC, (bin_x << 1) - 1, &ret);
-// 	cci_write(sensor->regmap, AR0830_Y_ODD_INC, (bin_y << 1) - 1, &ret);
+	/*
+	 * The link frequency cannot change during streaming. Grab it first, so
+	 * that it won't be set by the __v4l2_ctrl_handler_setup() call below.
+	 */
+	__v4l2_ctrl_grab(sensor->link_freq, true);
 
-// 	/*
-// 	 * Enable generation of embedded statistics, required for the on-chip
-// 	 * auto-exposure. There is no downside in enabling it unconditionally.
-// 	 */
-// 	cci_write(sensor->regmap, AR0830_SMIA_TEST, AR0830_EMBEDDED_DATA |
-// 		  AR0830_STATS_EN | 0x1802, &ret);
+	/*
+	 * Program the PLL, the MIPI timings, and load the recommended analog
+	 * settings.
+	 */
+	ret = ar0830_configure_pll(sensor);
+	if (ret)
+		goto error;
 
-// 	if (ret)
-// 		goto error;
+	ret = ar0830_configure_mipi(sensor, info);
+	if (ret)
+		goto error;
 
-// 	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls);
-// 	if (ret)
-// 		goto error;
+	cci_multi_reg_write(sensor->regmap, ar0830_analog_setup,
+			    ARRAY_SIZE(ar0830_analog_setup), &ret);
 
-// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-// 		ret = ar0830_configure_parallel(sensor, info);
-// 	else
-// 		ret = ar0830_configure_mipi(sensor, info);
+	cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &revision, &ret);
+	if (ret)
+		goto error;
 
-// 	/*
-// 	 * We're all set, start streaming. Mask bad frames and keep read-only
-// 	 * registers locked.
-// 	 */
-// 	val = AR0830_MASK_BAD | AR0830_LOCK_REG | AR0830_STREAM | 0x2010;
-// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-// 		val |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
-// 		    |  AR0830_DRIVE_PINS;
-// 	cci_write(sensor->regmap, AR0830_RESET_REGISTER, val, &ret);
+	/*
+	 * On older revisions, OTPM isn't programmed with the latest recommended
+	 * settings. Program them manually.
+	 */
+	if (revision != AR0830_REVISION_NUMBER_ES_MP_900MHZ) {
+		const struct cci_reg_sequence *pdc_config;
+		unsigned int count;
 
-// 	if (ret)
-// 		goto error;
+		cci_write(sensor->regmap, AR0830_PIX_DEF_CORR,
+			  AR0830_PDC_1D_DDC_EN | AR0830_PDC_1D_NEW_FUSE_EN,
+			  &ret);
 
-// 	return 0;
+		switch (sensor->model->cfa) {
+		case AR0830_CFA_RGB:
+			pdc_config = ar0830_pdc_config_rgb;
+			count = ARRAY_SIZE(ar0830_pdc_config_rgb);
+			break;
+		case AR0830_CFA_MONO:
+			pdc_config = ar0830_pdc_config_mono;
+			count = ARRAY_SIZE(ar0830_pdc_config_mono);
+			break;
+		default:
+			pdc_config = NULL;
+			count = 0;
+			break;
+		}
 
-// error:
-// 	__v4l2_ctrl_grab(sensor->link_freq, false);
-// 	return ret;
-// }
+		if (pdc_config)
+			cci_multi_reg_write(sensor->regmap, pdc_config, count,
+					    &ret);
 
-// static int ar0830_stop_streaming(struct ar0830 *sensor)
-// {
-// 	u16 reset_bits = AR0830_MASK_BAD | AR0830_LOCK_REG | 0x2010;
-// 	int ret;
-// 	u64 val;
+		for (i = 0; i < ARRAY_SIZE(ar0830_sequencer_10bit_900mhz); ++i)
+			cci_write(sensor->regmap,
+				  AR0830_DYNAMIC_SEQUENCER_DATA + i * 2,
+				  ar0830_sequencer_10bit_900mhz[i], &ret);
+	}
 
-// 	__v4l2_ctrl_grab(sensor->link_freq, false);
+	/* Enable OTPM. */
+	cci_write(sensor->regmap, AR0830_OTPM_CTRL, AR0830_OTPM_CTRL_STANDBY_EN,
+		  &ret);
+	cci_write(sensor->regmap, AR0830_OTPM_REGULATOR_CTRL, 0, &ret);
 
-// 	/*
-// 	 * Initiate the transition to standby by clearing the STREAM bit. Don't
-// 	 * clear the bits that affect the output interface yet.
-// 	 */
-// 	if (sensor->bus_cfg.bus_type == V4L2_MBUS_PARALLEL)
-// 		reset_bits |= AR0830_SMIA_SERIALIZER_DIS | AR0830_PARALLEL_EN
-// 			   |  AR0830_DRIVE_PINS;
+	cci_multi_reg_write(sensor->regmap, ar0830_pixel_settings_fast,
+			    ARRAY_SIZE(ar0830_pixel_settings_fast), &ret);
 
-// 	ret = cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
-// 	if (ret)
-// 		return ret;
+	/* Data format, crop rectangle, binning/skipping, output size. */
+	/* FIXME: check calculations */
+	cci_write(sensor->regmap, CCS_R_CSI_DATA_FORMAT,
+		  AR0830_CSI_DATA_FORMAT_IN(info->bpp) |
+		  AR0830_CSI_DATA_FORMAT_OUT(info->bpp), &ret);
 
-// 	ret = ar0830_read_poll_timeout(sensor, AR0830_FRAME_STATUS, val,
-// 				       val & AR0830_STANDBY_STATUS, 2000,
-// 				       2000000);
-// 	if (ret)
-// 		dev_warn(sensor->dev, "%s while trying to enter standby (%d)\n",
-// 			 ret == -ETIMEDOUT ? "timeout" : "error", ret);
+	cci_write(sensor->regmap, CCS_R_X_ADDR_START, crop->left, &ret);
+	cci_write(sensor->regmap, CCS_R_Y_ADDR_START, crop->top, &ret);
+	cci_write(sensor->regmap, CCS_R_X_ADDR_END,
+		  crop->left + crop->width - 1, &ret);
+	cci_write(sensor->regmap, CCS_R_Y_ADDR_END,
+		  crop->top + crop->height - 1, &ret);
 
-// 	/* Standby state reached, disable the output interface. */
-// 	reset_bits |= AR0830_SMIA_SERIALIZER_DIS;
-// 	reset_bits &= ~(AR0830_PARALLEL_EN | AR0830_DRIVE_PINS);
+	bin_x = crop->width / compose->width;
+	bin_y = crop->height / compose->height;
 
-// 	return cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
-// }
+	cci_write(sensor->regmap, CCS_R_X_EVEN_INC, 1, &ret);
+	cci_write(sensor->regmap, CCS_R_X_ODD_INC, (bin_x << 1) - 1, &ret);
+	cci_write(sensor->regmap, CCS_R_Y_EVEN_INC, 1, &ret);
+	cci_write(sensor->regmap, CCS_R_Y_ODD_INC, (bin_y << 1) - 1, &ret);
+
+	cci_write(sensor->regmap, CCS_R_BINNING_MODE, bin_x > 1 || bin_y > 1,
+		  &ret);
+	cci_write(sensor->regmap, CCS_R_BINNING_TYPE, (bin_x << 4) | bin_y,
+		  &ret);
+
+	cci_write(sensor->regmap, CCS_R_X_OUTPUT_SIZE, compose->width, &ret);
+	cci_write(sensor->regmap, CCS_R_Y_OUTPUT_SIZE, compose->height, &ret);
+
+	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
+
+	if (ret)
+		goto error;
+
+	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls);
+
+	/* We're all set, start streaming. */
+	cci_write(sensor->regmap, CCS_R_MODE_SELECT, CCS_MODE_SELECT_STREAMING,
+		  &ret);
+
+	if (ret)
+		goto error;
+
+	return 0;
+
+error:
+	__v4l2_ctrl_grab(sensor->link_freq, false);
+	return ret;
+}
+
+static int ar0830_stop_streaming(struct ar0830 *sensor)
+{
+	__v4l2_ctrl_grab(sensor->link_freq, false);
+
+	return cci_write(sensor->regmap, CCS_R_MODE_SELECT,
+			 CCS_MODE_SELECT_SOFTWARE_STANDBY, NULL);
+}
 
 /* -----------------------------------------------------------------------------
  * PLL
@@ -754,7 +816,7 @@ static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
 
 	pll->bus_type = CCS_PLL_BUS_TYPE_CSI2_DPHY;
 	pll->op_lanes = num_lanes;
-	pll->vt_lanes = num_lanes;
+	pll->vt_lanes = 4;
 	pll->csi2.lanes = num_lanes;
 	/*
 	 * As the sensor doesn't support FIFO derating, binning doesn't
@@ -1450,54 +1512,54 @@ static int ar0830_get_mbus_config(struct v4l2_subdev *sd, unsigned int pad,
 	return 0;
 }
 
-// static int ar0830_enable_streams(struct v4l2_subdev *sd,
-// 				 struct v4l2_subdev_state *state, u32 pad,
-// 				 u64 streams_mask)
-// {
-// 	struct ar0830 *sensor = to_ar0830(sd);
-// 	int ret;
+static int ar0830_enable_streams(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_state *state, u32 pad,
+				 u64 streams_mask)
+{
+	struct ar0830 *sensor = to_ar0830(sd);
+	int ret;
 
-// 	/*
-// 	 * The image stream controls sensor streaming, as embedded data isn't
-// 	 * controllable independently.
-// 	 */
-// 	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
-// 		return 0;
+	/*
+	 * The image stream controls sensor streaming, as embedded data isn't
+	 * controllable independently.
+	 */
+	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
+		return 0;
 
-// 	ret = pm_runtime_resume_and_get(sensor->dev);
-// 	if (ret < 0)
-// 		return ret;
+	ret = pm_runtime_resume_and_get(sensor->dev);
+	if (ret < 0)
+		return ret;
 
-// 	ret = ar0830_start_streaming(sensor, state);
-// 	if (ret) {
-// 		dev_err(sensor->dev, "Failed to start streaming: %d\n",
-// 			ret);
-// 		pm_runtime_put_sync(sensor->dev);
-// 		return ret;
-// 	}
+	ret = ar0830_start_streaming(sensor, state);
+	if (ret) {
+		dev_err(sensor->dev, "Failed to start streaming: %d\n",
+			ret);
+		pm_runtime_put_sync(sensor->dev);
+		return ret;
+	}
 
-// 	return 0;
-// }
+	return 0;
+}
 
-// static int ar0830_disable_streams(struct v4l2_subdev *sd,
-// 				  struct v4l2_subdev_state *state, u32 pad,
-// 				  u64 streams_mask)
-// {
-// 	struct ar0830 *sensor = to_ar0830(sd);
+static int ar0830_disable_streams(struct v4l2_subdev *sd,
+				  struct v4l2_subdev_state *state, u32 pad,
+				  u64 streams_mask)
+{
+	struct ar0830 *sensor = to_ar0830(sd);
 
-// 	/*
-// 	 * The image stream controls sensor streaming, as embedded data isn't
-// 	 * controllable independently.
-// 	 */
-// 	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
-// 		return 0;
+	/*
+	 * The image stream controls sensor streaming, as embedded data isn't
+	 * controllable independently.
+	 */
+	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
+		return 0;
 
-// 	ar0830_stop_streaming(sensor);
-// 	pm_runtime_mark_last_busy(sensor->dev);
-// 	pm_runtime_put_autosuspend(sensor->dev);
+	ar0830_stop_streaming(sensor);
+	pm_runtime_mark_last_busy(sensor->dev);
+	pm_runtime_put_autosuspend(sensor->dev);
 
-// 	return 0;
-// }
+	return 0;
+}
 
 static int ar0830_entity_init_state(struct v4l2_subdev *sd,
 		struct v4l2_subdev_state *state)
@@ -1603,8 +1665,8 @@ static const struct v4l2_subdev_pad_ops ar0830_subdev_pad_ops = {
 	.set_selection = ar0830_set_selection,
 	.get_frame_desc = ar0830_get_frame_desc,
 	.get_mbus_config = ar0830_get_mbus_config,
-	// .enable_streams = ar0830_enable_streams,
-	// .disable_streams = ar0830_disable_streams,
+	.enable_streams = ar0830_enable_streams,
+	.disable_streams = ar0830_disable_streams,
 };
 
 static const struct v4l2_subdev_ops ar0830_subdev_ops = {
