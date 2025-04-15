@@ -566,6 +566,17 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	phy_mipi_dphy_get_default_config_for_hsclk(sensor->pll.link_freq * 2,
 						   num_lanes, &cfg);
 
+	dev_info(sensor->dev, "MIPI CLK: pre %u, post %u, prepare %u, zero %u, trail %u\n",
+		 cfg.clk_pre, cfg.clk_post, cfg.clk_prepare,
+		 cfg.clk_zero, cfg.clk_trail);
+	dev_info(sensor->dev, "MIPI HS: exit %u, prepare %u, zero %u, trail %u\n",
+		 cfg.hs_exit, cfg.hs_prepare, cfg.hs_zero, cfg.hs_trail);
+	dev_info(sensor->dev, "MIPI timings: lpx %u, init %u, wakeup %u\n",
+		 cfg.lpx, cfg.init, cfg.wakeup);
+	dev_info(sensor->dev, "Converting with OP pix clk %u.%03uMHz\n",
+		 sensor->pll.op_bk.pix_clk_freq_hz / 1000000,
+		 (sensor->pll.op_bk.pix_clk_freq_hz / 1000) % 1000);
+
 	/* cfg->clk_pre is the exception, and expressed in UIs. */
 	cfg.clk_pre = DIV_ROUND_UP(cfg.clk_pre, sensor->pll.op_bk.pix_clk_div);
 
@@ -632,6 +643,21 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 
 	cci_write(sensor->regmap, AR0830_MIPI_PHY_TRIM_MSB,
 		  0x8008, &ret);
+
+	/*
+	 * Expected:
+	 *
+	 * MIPI CLK: pre 3, post 15, prepare 7, zero 45, trail 10
+	 * MIPI HS: exit 16, prepare 8, zero 15, trail 11
+	 * MIPI timings: lpx 9, init 15, wakeup 19, bgap 12, tskewcal 3317
+	 */
+	dev_info(sensor->dev, "MIPI CLK: pre %u, post %u, prepare %u, zero %u, trail %u\n",
+		 cfg.clk_pre, cfg.clk_post, cfg.clk_prepare,
+		 cfg.clk_zero, cfg.clk_trail);
+	dev_info(sensor->dev, "MIPI HS: exit %u, prepare %u, zero %u, trail %u\n",
+		 cfg.hs_exit, cfg.hs_prepare, cfg.hs_zero, cfg.hs_trail);
+	dev_info(sensor->dev, "MIPI timings: lpx %u, init %u, wakeup %u, bgap %u, tskewcal %u\n",
+		 cfg.lpx, cfg.init, cfg.wakeup, bgap, tskewcal);
 
 	return ret;
 }
@@ -890,6 +916,40 @@ static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
 	ret = ccs_pll_calculate(sensor->dev, &limits, pll);
 	if (ret)
 		return ret;
+
+	dev_info(sensor->dev, "input clock: %u, %u lanes, %u bpp, link frequency: %u\n",
+		 pll->ext_clk_freq_hz, num_lanes, bpp, pll->link_freq);
+
+	dev_info(sensor->dev, "VT: %u / %u * %u / %u / %u = %u MPix/s (VCO %u MHz)\n",
+		 pll->ext_clk_freq_hz,
+		 pll->vt_fr.pre_pll_clk_div,
+		 pll->vt_fr.pll_multiplier,
+		 pll->vt_bk.sys_clk_div,
+		 pll->vt_bk.pix_clk_div,
+		 pll->ext_clk_freq_hz
+		 / pll->vt_fr.pre_pll_clk_div
+		 * pll->vt_fr.pll_multiplier
+		 / pll->vt_bk.sys_clk_div
+		 / pll->vt_bk.pix_clk_div / 1000000,
+		 pll->ext_clk_freq_hz
+		 / pll->vt_fr.pre_pll_clk_div
+		 * pll->vt_fr.pll_multiplier / 1000000);
+
+	dev_info(sensor->dev, "OP: %u / %u * %u / %u / %u = %u MPix/s (MIPI %u Mb/s)\n",
+		 pll->ext_clk_freq_hz,
+		 pll->op_fr.pre_pll_clk_div,
+		 pll->op_fr.pll_multiplier,
+		 pll->op_bk.sys_clk_div,
+		 pll->op_bk.pix_clk_div,
+		 pll->ext_clk_freq_hz
+		 / pll->op_fr.pre_pll_clk_div
+		 * pll->op_fr.pll_multiplier
+		 / pll->op_bk.sys_clk_div
+		 / pll->op_bk.pix_clk_div / 1000000,
+		 pll->ext_clk_freq_hz
+		 / pll->op_fr.pre_pll_clk_div
+		 * pll->op_fr.pll_multiplier
+		 / pll->op_bk.sys_clk_div / 1000000);
 
 	return 0;
 }

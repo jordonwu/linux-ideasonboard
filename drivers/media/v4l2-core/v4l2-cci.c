@@ -143,6 +143,8 @@ int cci_write(struct regmap *map, u32 reg, u64 val, int *err)
 		dev_err(regmap_get_device(map), "Error writing reg 0x%04x: %d\n",
 			reg, ret);
 
+	dev_dbg(regmap_get_device(map), "cci_write(0x%04x, 0x%08x, %u)\n", reg, (u32)val, len);
+
 out:
 	if (ret && err)
 		*err = ret;
