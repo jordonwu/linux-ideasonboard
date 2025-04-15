@@ -403,11 +403,12 @@ static const struct ar0830_model ar0830_model_rgb_ir = {
  */
 static const struct ar0830_format_info ar0830_formats[] = {
 	{
+/* RAW12 is only available in eDR mode, not supported yet.
 		.mbus = MEDIA_BUS_FMT_Y12_1X12,
 		.edata = MEDIA_BUS_FMT_META_12,
 		.bpp = 12,
 		.dt = MIPI_CSI2_DT_RAW12,
-	}, {
+	}, { */
 		.mbus = MEDIA_BUS_FMT_Y10_1X10,
 		.edata = MEDIA_BUS_FMT_META_10,
 		.bpp = 10,
@@ -755,123 +756,106 @@ ar0830_format_info(struct ar0830 *sensor, u32 code, bool use_def)
 // 	return cci_write(sensor->regmap, AR0830_RESET_REGISTER, reset_bits, NULL);
 // }
 
-// /* -----------------------------------------------------------------------------
-//  * PLL
-//  */
+/* -----------------------------------------------------------------------------
+ * PLL
+ */
 
-// static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
-// 				unsigned int link_freq, unsigned int bpp)
-// {
-// 	struct ccs_pll_limits limits = {
-// 		.min_ext_clk_freq_hz = 6000000,
-// 		.max_ext_clk_freq_hz = 48000000,
+static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
+				unsigned int link_freq, unsigned int bpp)
+{
+	struct ccs_pll_limits limits = {
+		.min_ext_clk_freq_hz = 6000000,
+		.max_ext_clk_freq_hz = 48000000,
 
-// 		.vt_fr = {
-// 			.min_pre_pll_clk_div = 1,
-// 			.max_pre_pll_clk_div = 63,
-// 			.min_pll_ip_clk_freq_hz = 1000000,	/* min_pll_op_clk_freq_hz / max_pll_multiplier */
-// 			.max_pll_ip_clk_freq_hz = 24000000,	/* max_pll_op_clk_freq_hz / min_pll_multiplier */
-// 			.min_pll_multiplier = 32,
-// 			.max_pll_multiplier = 384,
-// 			.min_pll_op_clk_freq_hz = 384000000,
-// 			.max_pll_op_clk_freq_hz = 768000000,
-// 		},
-// 		.vt_bk = {
-// 			.min_sys_clk_div = 1,
-// 			.max_sys_clk_div = 16,
-// 			.min_pix_clk_div = 4,
-// 			.max_pix_clk_div = 16,
-// 			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
-// 			.max_pix_clk_freq_hz = 74250000,
-// 		},
-// 		.op_bk = {
-// 			.min_sys_clk_div = 1,
-// 			.max_sys_clk_div = 16,
-// 			.min_pix_clk_div = 8,
-// 			.max_pix_clk_div = 12,
-// 			.min_pix_clk_freq_hz = 6000000,		/* No documented limit */
-// 			.max_pix_clk_freq_hz = 74250000,
-// 		},
+		.vt_fr = {
+			.min_pre_pll_clk_div = 1,
+			.max_pre_pll_clk_div = 63,
+			.min_pll_ip_clk_freq_hz = 1000000,
+			.max_pll_ip_clk_freq_hz = 48000000,
+			.min_pll_multiplier = 4,
+			.max_pll_multiplier = 255,
+			.min_pll_op_clk_freq_hz = 384000000,
+			.max_pll_op_clk_freq_hz = 900000000,
+		},
+		.op_fr = {
+			.min_pre_pll_clk_div = 1,
+			.max_pre_pll_clk_div = 63,
+			.min_pll_ip_clk_freq_hz = 1000000,
+			.max_pll_ip_clk_freq_hz = 48000000,
+			.min_pll_multiplier = 4,
+			.max_pll_multiplier = 255,
+			.min_pll_op_clk_freq_hz = 384000000,
+			.max_pll_op_clk_freq_hz = 1800000000,
+		},
+		.vt_bk = {
+			.min_sys_clk_div = 1,
+			.max_sys_clk_div = 30,
+			.min_pix_clk_div = 4,
+			.max_pix_clk_div = 12,
+			.min_pix_clk_freq_hz = 64000000,
+			.max_pix_clk_freq_hz = 150000000,
+		},
+		.op_bk = {
+			.min_sys_clk_div = 1,
+			.max_sys_clk_div = 30,
+			.min_pix_clk_div = 4,
+			.max_pix_clk_div = 12,
+			.min_pix_clk_freq_hz = 0,
+			.max_pix_clk_freq_hz = 150000000,
+		},
 
-// 		.min_line_length_pck_bin = 1200 + AR0830_MIN_HBLANK,	/* To be checked */
-// 		.min_line_length_pck = 1200 + AR0830_MIN_HBLANK,
-// 	};
-// 	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
-// 	int ret;
+		.min_line_length_pck_bin = 1200 + AR0830_MIN_HBLANK,	/* To be checked */
+		.min_line_length_pck = 1200 + AR0830_MIN_HBLANK,
+	};
+	unsigned int num_lanes = sensor->bus_cfg.bus.mipi_csi2.num_data_lanes;
+	int ret;
 
-// 	/*
-// 	 * The OP pixel clock limits depends on the number of lanes, which the
-// 	 * PLL calculator doesn't take into account despite specifying the
-// 	 * CCS_PLL_FLAG_LANE_SPEED_MODEL flag. Adjust them manually.
-// 	 */
-// 	limits.op_bk.min_pix_clk_freq_hz /= num_lanes;
-// 	limits.op_bk.max_pix_clk_freq_hz /= num_lanes;
+	/*
+	 * There are no documented constraints on the sys clock frequency, for
+	 * either branch. Recover them based on the PLL output clock frequency
+	 * and sys_clk_div limits on one hand, and the pix clock frequency and
+	 * the pix_clk_div limits on the other hand.
+	 */
+	limits.vt_bk.min_sys_clk_freq_hz =
+		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.vt_bk.max_sys_clk_div,
+		    limits.vt_bk.min_pix_clk_freq_hz * limits.vt_bk.min_pix_clk_div);
+	limits.vt_bk.max_sys_clk_freq_hz =
+		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.vt_bk.min_sys_clk_div,
+		    limits.vt_bk.max_pix_clk_freq_hz * limits.vt_bk.max_pix_clk_div);
 
-// 	/*
-// 	 * There are no documented constraints on the sys clock frequency, for
-// 	 * either branch. Recover them based on the PLL output clock frequency
-// 	 * and sys_clk_div limits on one hand, and the pix clock frequency and
-// 	 * the pix_clk_div limits on the other hand.
-// 	 */
-// 	limits.vt_bk.min_sys_clk_freq_hz =
-// 		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.vt_bk.max_sys_clk_div,
-// 		    limits.vt_bk.min_pix_clk_freq_hz * limits.vt_bk.min_pix_clk_div);
-// 	limits.vt_bk.max_sys_clk_freq_hz =
-// 		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.vt_bk.min_sys_clk_div,
-// 		    limits.vt_bk.max_pix_clk_freq_hz * limits.vt_bk.max_pix_clk_div);
+	limits.op_bk.min_sys_clk_freq_hz =
+		max(limits.op_fr.min_pll_op_clk_freq_hz / limits.op_bk.max_sys_clk_div,
+		    limits.op_bk.min_pix_clk_freq_hz * limits.op_bk.min_pix_clk_div);
+	limits.op_bk.max_sys_clk_freq_hz =
+		min(limits.op_fr.max_pll_op_clk_freq_hz / limits.op_bk.min_sys_clk_div,
+		    limits.op_bk.max_pix_clk_freq_hz * limits.op_bk.max_pix_clk_div);
 
-// 	limits.op_bk.min_sys_clk_freq_hz =
-// 		max(limits.vt_fr.min_pll_op_clk_freq_hz / limits.op_bk.max_sys_clk_div,
-// 		    limits.op_bk.min_pix_clk_freq_hz * limits.op_bk.min_pix_clk_div);
-// 	limits.op_bk.max_sys_clk_freq_hz =
-// 		min(limits.vt_fr.max_pll_op_clk_freq_hz / limits.op_bk.min_sys_clk_div,
-// 		    limits.op_bk.max_pix_clk_freq_hz * limits.op_bk.max_pix_clk_div);
+	memset(pll, 0, sizeof(*pll));
 
-// 	memset(pll, 0, sizeof(*pll));
+	pll->bus_type = CCS_PLL_BUS_TYPE_CSI2_DPHY;
+	pll->op_lanes = num_lanes;
+	pll->vt_lanes = num_lanes;
+	pll->csi2.lanes = num_lanes;
+	/*
+	 * As the sensor doesn't support FIFO derating, binning doesn't
+	 * influence the PLL configuration. Hardcode the binning factors.
+	 */
+	pll->binning_horizontal = 1;
+	pll->binning_vertical = 1;
+	pll->scale_m = 1;
+	pll->scale_n = 1;
+	pll->bits_per_pixel = bpp;
+	pll->flags = CCS_PLL_FLAG_LANE_SPEED_MODEL
+		   | CCS_PLL_FLAG_EXT_IP_PLL_DIVIDER | CCS_PLL_FLAG_DUAL_PLL;
+	pll->link_freq = link_freq;
+	pll->ext_clk_freq_hz = clk_get_rate(sensor->clk);
 
-// 	pll->bus_type = CCS_PLL_BUS_TYPE_CSI2_DPHY;
-// 	pll->op_lanes = num_lanes;
-// 	pll->vt_lanes = 1;
-// 	pll->csi2.lanes = num_lanes;
-// 	/*
-// 	 * As the sensor doesn't support FIFO derating, binning doesn't
-// 	 * influence the PLL configuration. Hardcode the binning factors.
-// 	 */
-// 	pll->binning_horizontal = 1;
-// 	pll->binning_vertical = 1;
-// 	pll->scale_m = 1;
-// 	pll->scale_n = 1;
-// 	pll->bits_per_pixel = bpp;
-// 	pll->flags = CCS_PLL_FLAG_LANE_SPEED_MODEL;
-// 	pll->link_freq = link_freq;
-// 	pll->ext_clk_freq_hz = clk_get_rate(sensor->clk);
+	ret = ccs_pll_calculate(sensor->dev, &limits, pll);
+	if (ret)
+		return ret;
 
-// 	ret = ccs_pll_calculate(sensor->dev, &limits, pll);
-// 	if (ret)
-// 		return ret;
-
-// 	/*
-// 	 * The sensor ignores the LSB of the PLL multiplier. If the multiplier
-// 	 * is an odd value, as a workaround to avoid precision loss, multiply
-// 	 * both the pre-divider and the multiplier by 2 if this doesn't bring
-// 	 * them beyond their maximum values. This doesn't necessarily guarantee
-// 	 * optimum PLL parameters. Ideally the PLL calculator should handle
-// 	 * this constraint.
-// 	 */
-// 	if ((pll->vt_fr.pll_multiplier & 1) &&
-// 	    pll->vt_fr.pll_multiplier * 2 <= limits.vt_fr.max_pll_multiplier &&
-// 	    pll->vt_fr.pre_pll_clk_div * 2 <= limits.vt_fr.max_pre_pll_clk_div) {
-// 		pll->vt_fr.pll_multiplier *= 2;
-// 		pll->vt_fr.pre_pll_clk_div *= 2;
-// 	}
-
-// 	if (pll->vt_fr.pll_multiplier & 1)
-// 		dev_warn(sensor->dev,
-// 			 "Odd PLL multiplier, link frequency %u will not be exact\n",
-// 			 pll->link_freq);
-
-// 	return 0;
-// }
+	return 0;
+}
 
 // static int ar0830_pll_update(struct ar0830 *sensor,
 // 			     const struct ar0830_format_info *info)
@@ -2046,14 +2030,13 @@ static int ar0830_parse_dt(struct ar0830 *sensor)
 		const struct ar0830_format_info *info = &ar0830_formats[i];
 
 		for (j = 0; j < ep->nr_of_link_frequencies; ++j) {
-			// \todo reactivate
-			// u64 freq = ep->link_frequencies[j];
-			// struct ccs_pll pll;
+			u64 freq = ep->link_frequencies[j];
+			struct ccs_pll pll;
 
-			// ret = ar0830_pll_calculate(sensor, &pll, freq,
-			// 			   info->bpp);
-			// if (ret)
-			// 	continue;
+			ret = ar0830_pll_calculate(sensor, &pll, freq,
+						   info->bpp);
+			if (ret)
+				continue;
 
 			sensor->valid_link_freqs[i] |= BIT(j);
 			valid_link_freqs |= BIT(j);
