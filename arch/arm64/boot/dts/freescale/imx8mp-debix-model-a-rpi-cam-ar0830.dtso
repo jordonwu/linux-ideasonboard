@@ -42,7 +42,7 @@
 			vdd-supply = <&cam_reg_dvdd>;
 			vddio-supply = <&cam_reg_vddio>;
 
-			data-lanes = <1 2>;
+			data-lanes = <1 2 3 4>;
 		};
 	};
 };
@@ -71,9 +71,9 @@
 		port {
 			ar0830_out: endpoint {
 				remote-endpoint = <&mipi_csi_0_in>;
-				data-lanes = <1 2>;
+				data-lanes = <1 2 3 4>;
 				clock-noncontinuous;
-				link-frequencies = /bits/ 64 <185625000 222750000>;
+				link-frequencies = /bits/ 64 <749250000 374625000>;
 			};
 		};
 
@@ -83,7 +83,7 @@
 &mipi_csi_0_in {
 	remote-endpoint = <&ar0830_out>;
 	clock-lanes = <0>;
-	data-lanes = <1 2>;
+	data-lanes = <1 2 3 4>;
 };
 
 #endif
