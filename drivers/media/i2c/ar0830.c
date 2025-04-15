@@ -74,6 +74,11 @@
 /* Manufacturer-specific registers */
 #define AR0830_GAIN_CODE					CCI_REG16(0x3062)
 
+#define AR0830_ADDR_CTRL					CCI_REG16(0x328e)
+#define AR0830_NO_BAD_FRAME_BY_FLL_CHANGE			BIT(3)
+#define AR0830_GAIN_UPDATE_NEXT_FRAME				BIT(2)
+#define AR0830_USE_PHYSICAL_ADDRESS				BIT(0)
+
 #define AR0830_OTPM_CTRL					CCI_REG16(0x3340)
 #define AR0830_OTPM_CTRL_USER_POWERDOWN				BIT(11)
 #define AR0830_OTPM_CTRL_STANDBY_EN				BIT(10)
@@ -707,6 +712,13 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 
 	cci_write(sensor->regmap, CCS_R_X_OUTPUT_SIZE, compose->width, &ret);
 	cci_write(sensor->regmap, CCS_R_Y_OUTPUT_SIZE, compose->height, &ret);
+
+	/*
+	 * Ensure the gain always gets updated on the next frame, independently
+	 * of the integration time.
+	 */
+	cci_write(sensor->regmap, AR0830_ADDR_CTRL,
+		  AR0830_GAIN_UPDATE_NEXT_FRAME, &ret);
 
 	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
 	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
