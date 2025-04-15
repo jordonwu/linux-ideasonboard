@@ -73,6 +73,7 @@ config VIDEO_AR0521
 
 config VIDEO_AR0830
 	tristate "onsemi AR0830 sensor support"
+	select GENERIC_PHY_MIPI_DPHY
 	select V4L2_CCI_I2C
 	select VIDEO_CCS_PLL
 	help
