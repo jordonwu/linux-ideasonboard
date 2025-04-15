@@ -360,8 +360,6 @@
 #define AR0144_DEF_WIDTH			1280U
 #define AR0144_DEF_HEIGHT			800U
 
-#define AR0830_NUM_SUPPLIES			3
-
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
 	AR0830_PAD_IMAGE,
@@ -421,15 +419,19 @@ static const struct ar0830_format_info ar0830_formats[] = {
 	},
 };
 
+static const char * const ar0830_supply_name[] = {
+	"vddio",
+	"vdd",
+	"vaa",
+};
+
 struct ar0830 {
 	struct device *dev;
 
 	struct regmap *regmap;
 	struct clk *clk;
 	struct gpio_desc *reset;
-	struct regulator_bulk_data supplies[AR0830_NUM_SUPPLIES];
-
-	ktime_t off_time;
+	struct regulator_bulk_data supplies[ARRAY_SIZE(ar0830_supply_name)];
 
 	struct ccs_pll pll;
 
@@ -1786,68 +1788,96 @@ static void ar0830_cleanup_subdev(struct ar0830 *sensor)
  * Power management
  */
 
+static void ar0830_power_off_regulators(struct ar0830 *sensor,
+					unsigned int start)
+{
+	unsigned int i;
+
+	/*
+	 * The recommended power down sequence has a minimum 10ms delay between
+	 * powering vdd and vddio.
+	 */
+	for (i = start; i > 0; --i) {
+		const struct regulator_bulk_data *supply = &sensor->supplies[i-1];
+
+		regulator_disable(supply->consumer);
+
+		if (i == 2)
+			fsleep(10000);
+	}
+}
+
 static int ar0830_power_on(struct ar0830 *sensor)
 {
 	u64 reset_delay;
-	long rate;
+	unsigned int i;
 	int ret;
 
+	if (sensor->reset)
+		gpiod_set_value_cansleep(sensor->reset, 1);
+
 	/*
-	 * The sensor must be powered off for at least 100ms before being
-	 * powered on again.
+	 * The recommended power on sequence has a minimum 1ms delay between
+	 * each power supply.
 	 */
-	if (sensor->off_time) {
-		u64 off_duration;
+	for (i = 0; i < ARRAY_SIZE(sensor->supplies); ++i) {
+		const struct regulator_bulk_data *supply = &sensor->supplies[i];
 
-		off_duration = ktime_us_delta(ktime_get_boottime(),
-					      sensor->off_time);
-		if (off_duration < 100000)
-			fsleep(100000 - off_duration);
-	}
+		if (i != 0)
+			fsleep(1000);
 
-	ret = regulator_bulk_enable(ARRAY_SIZE(sensor->supplies),
-				    sensor->supplies);
-	if (ret) {
-		dev_err(sensor->dev, "Failed to enable regulators\n");
-		return ret;
+		ret = regulator_enable(supply->consumer);
+		if (ret) {
+			dev_err(sensor->dev,
+				"Failed to enable regulator %s: %d\n",
+				supply->supply, ret);
+			goto err_regulators;
+		}
 	}
 
 	ret = clk_prepare_enable(sensor->clk);
 	if (ret) {
-		regulator_bulk_disable(ARRAY_SIZE(sensor->supplies),
-				       sensor->supplies);
 		dev_err(sensor->dev, "Failed to enable clock\n");
-		return ret;
+		goto err_regulators;
 	}
+
+	fsleep(1000);
 
 	/*
-	 * The internal initialization time after hard reset is 160000 EXTCLK
-	 * cycles.
+	 * The internal initialization time after hard reset is 38000 EXTCLK
+	 * cycles, and 16240 EXTCLK after soft reset.
 	 */
-	rate = clk_get_rate(sensor->clk);
-	reset_delay = DIV_ROUND_UP_ULL(160000ULL * USEC_PER_SEC, rate);
-
 	if (sensor->reset) {
-		gpiod_set_value_cansleep(sensor->reset, 1);
-		fsleep(1000);
 		gpiod_set_value_cansleep(sensor->reset, 0);
+		reset_delay = 38000ULL;
 	} else {
-		cci_write(sensor->regmap, AR0830_RESET_REGISTER, AR0830_RESET,
-			  NULL);
+		cci_write(sensor->regmap, CCS_R_SOFTWARE_RESET,
+			  CCS_SOFTWARE_RESET_ON, NULL);
+		reset_delay = 16240ULL;
 	}
 
+	reset_delay = DIV_ROUND_UP_ULL(reset_delay * USEC_PER_SEC,
+				       clk_get_rate(sensor->clk));
 	fsleep(reset_delay);
 
 	return 0;
+
+err_regulators:
+	ar0830_power_off_regulators(sensor, i);
+	return ret;
 }
 
 static void ar0830_power_off(struct ar0830 *sensor)
 {
-	regulator_bulk_disable(ARRAY_SIZE(sensor->supplies), sensor->supplies);
-	sensor->off_time = ktime_get_boottime();
+	if (sensor->reset) {
+		gpiod_set_value_cansleep(sensor->reset, 1);
+		fsleep(10);
+	}
 
 	clk_disable_unprepare(sensor->clk);
-	gpiod_set_value_cansleep(sensor->reset, 1);
+	fsleep(10000);
+
+	ar0830_power_off_regulators(sensor, ARRAY_SIZE(sensor->supplies));
 }
 
 static int ar0830_runtime_resume(struct device *dev)
@@ -2075,12 +2105,6 @@ error:
 	v4l2_fwnode_endpoint_free(&sensor->bus_cfg);
 	return ret;
 }
-
-static const char * const ar0830_supply_name[AR0830_NUM_SUPPLIES] = {
-	"vaa",
-	"vddio",
-	"vdd",
-};
 
 static int ar0830_probe(struct i2c_client *client)
 {
