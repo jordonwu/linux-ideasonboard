@@ -47,6 +47,7 @@
 #include "ccs-pll.h"
 #include "ccs/ccs-regs.h"
 
+/* CCS_R_SENSOR_MODEL_ID value */
 #define AR0830_MODEL_ID						0x0553
 
 #define AR0830_REVISION_NUMBER					CCI_REG16(0x0020)
@@ -59,10 +60,15 @@
 #define AR0830_CUSTOMER_REV_CFA_RGB_IR				2
 #define AR0830_CUSTOMER_REV_CREV(n)				((n) & GENMASK(3, 0))
 
-#define		AR0830_MIN_FRAME_LENGTH_LINES				0
-#define		AR0830_MAX_FRAME_LENGTH_LINES				65535
-#define		AR0830_MIN_LINE_LENGTH_PCK				0
-#define		AR0830_MAX_LINE_LENGTH_PCK				65520
+/* Bounds for CCS_R_FRAME_LENGTH_LINES and CCS_R_LINE_LENGTH_PCK */
+#define	AR0830_MAX_FRAME_LENGTH_LINES				65535
+#define	AR0830_MAX_LINE_LENGTH_PCK				65520
+
+/* Extension to CCS_R_TEST_PATTERN_MODE */
+#define AR0830_TEST_PATTERN_MODE_MARCHING_1S			BIT(8)
+
+/* Manufacturer-specific registers */
+#define AR0830_GAIN_CODE					CCI_REG16(0x3062)
 
 #define AR0830_OTPM_CTRL					CCI_REG16(0x3340)
 #define AR0830_OTPM_CTRL_USER_POWERDOWN				BIT(11)
@@ -96,10 +102,8 @@
 #define AR0830_OTPM_DATA					CCI_REG16(0x5000)
 #define AR0830_OTPM_DATA_LEN					512U
 
-//#define AR0144_LOCK_CONTROL					CCI_REG16(0x3010)
-//#define		AR0144_LOCK_CONTROL_VALUE				0xbeef
-//#define AR0144_COARSE_INTEGRATION_TIME_CB			CCI_REG16(0x3016)
-//#define AR0144_FINE_INTEGRATION_TIME_CB				CCI_REG16(0x3018)
+
+
 #define AR0830_RESET_REGISTER					CCI_REG16(0x301a)
 #define		AR0830_FORCED_PLL_ON					BIT(11)
 #define		AR0830_RESTART_BAD					BIT(10)
@@ -109,57 +113,15 @@
 #define		AR0830_RESET						BIT(0)
 #define AR0830_MODE_SELECT					CCI_REG8(0x0100)
 #define		AR0830_MODE_STREAM					BIT(0)
-//#define AR0144_IMAGE_ORIENTATION				CCI_REG8(0x301d)
-//#define		AR0144_ORIENTATION_VERT_FLIP				BIT(1)
-//#define		AR0144_ORIENTATION_HORIZ_MIRROR				BIT(0)
 #define AR0144_DATA_PEDESTAL					CCI_REG16(0x301e)
-#define AR0144_SOFTWARE_RESET					CCI_REG8(0x3021)
-#define AR0144_GROUPED_PARAMETER_HOLD_				CCI_REG8(0x3022)
-#define AR0144_MASK_CORRUPTED_FRAMES				CCI_REG8(0x3023)
-#define AR0144_PIXEL_ORDER					CCI_REG8(0x3024)
-#define AR0144_GPI_STATUS					CCI_REG16(0x3026)
-#define		AR0144_TRIGGER						BIT(2)
-#define		AR0144_OUTPUT_ENABLE_N					BIT(1)
-#define		AR0144_SADDR						BIT(0)
 #define AR0144_ROW_SPEED					CCI_REG16(0x3028)
 #define		AR0144_ROW_SPEED_HALF_CLK				BIT(4)
-#define AR0144_VT_PIX_CLK_DIV					CCI_REG16(0x302a)
-#define AR0144_VT_SYS_CLK_DIV					CCI_REG16(0x302c)
-#define AR0144_PRE_PLL_CLK_DIV					CCI_REG16(0x302e)
-#define AR0144_PLL_MULTIPLIER					CCI_REG16(0x3030)
-#define AR0144_CTX_CONTROL_REG					CCI_REG16(0x3034)
-#define AR0144_OP_PIX_CLK_DIV					CCI_REG16(0x3036)
-#define AR0144_OP_SYS_CLK_DIV					CCI_REG16(0x3038)
-#define AR0144_FRAME_COUNT					CCI_REG16(0x303a)
 #define AR0144_FRAME_STATUS					CCI_REG16(0x303c)
 #define		AR0144_PLL_LOCKED					BIT(3)
 #define		AR0144_FRAME_START_DURING_GPH				BIT(2)
 #define		AR0144_STANDBY_STATUS					BIT(1)
 #define		AR0144_FRAMESYNC					BIT(0)
-#define AR0144_LINE_LENGTH_PCK_CB				CCI_REG16(0x303e)
-#define AR0144_READ_MODE					CCI_REG16(0x3040)
-#define		AR0144_VERT_FLIP					BIT(15)
-#define		AR0144_HORIZ_MIRROR					BIT(14)
-#define		AR0144_READ_MODE_COL_BIN				BIT(13)
-#define		AR0144_READ_MODE_ROW_BIN				BIT(12)
-#define		AR0144_READ_MODE_COL_BIN_CB				BIT(11)
-#define		AR0144_READ_MODE_ROW_BIN_CB				BIT(10)
-#define		AR0144_READ_MODE_COL_SF_BIN_EN				BIT(9)
-#define		AR0144_READ_MODE_COL_SF_BIN_EN_CB			BIT(8)
-#define		AR0144_READ_MODE_COL_SF_BIN_MONO_EN			BIT(7)
-#define		AR0144_READ_MODE_COL_SF_BIN_MONO_EN_CB			BIT(6)
-#define		AR0144_READ_MODE_COL_SUM				BIT(5)
 #define AR0144_EXTRA_DELAY					CCI_REG16(0x3042)
-#define AR0144_GREEN1_GAIN					CCI_REG16(0x3056)
-#define AR0144_BLUE_GAIN					CCI_REG16(0x3058)
-#define AR0144_RED_GAIN						CCI_REG16(0x305a)
-#define AR0144_GREEN2_GAIN					CCI_REG16(0x305c)
-#define AR0144_GLOBAL_GAIN					CCI_REG16(0x305e)
-#define AR0144_ANALOG_GAIN					CCI_REG16(0x3060)
-#define		AR0144_COARSE_GAIN_CB(n)				((n) << 12)
-#define		AR0144_FINE_GAIN_CB(n)					((n) << 8)
-#define		AR0144_COARSE_GAIN(n)					((n) << 4)
-#define		AR0144_FINE_GAIN(n)					((n) << 0)
 #define AR0144_SMIA_TEST					CCI_REG16(0x3064)
 #define		AR0144_EMBEDDED_DATA					BIT(8)
 #define		AR0144_STATS_EN						BIT(7)
@@ -173,36 +135,18 @@
 #define		AR0144_SPECIAL_LINE_VALID_NORMAL			(0U << 0)
 #define		AR0144_SPECIAL_LINE_VALID_CONTINUOUS			(1U << 0)
 #define		AR0144_SPECIAL_LINE_VALID_CONTINUOUS_XOR		(2U << 0)
-#define AR0144_TEST_PATTERN_MODE				CCI_REG16(0x3070)
-#define		AR0144_TEST_PATTERN_NONE				0
-#define		AR0144_TEST_PATTERN_SOLID				1
-#define		AR0144_TEST_PATTERN_BARS				2
-#define		AR0144_TEST_PATTERN_BARS_FADE				3
-#define		AR0144_TEST_PATTERN_WALKING_1S				256
-#define AR0144_TEST_DATA_RED					CCI_REG16(0x3072)
-#define AR0144_TEST_DATA_GREENR					CCI_REG16(0x3074)
-#define AR0144_TEST_DATA_BLUE					CCI_REG16(0x3076)
-#define AR0144_TEST_DATA_GREENB					CCI_REG16(0x3078)
 #define AR0144_OPERATION_MODE_CTRL				CCI_REG16(0x3082)
-#define AR0144_OPERATION_MODE_CTRL_CB				CCI_REG16(0x3084)
 #define AR0144_SEQ_DATA_PORT					CCI_REG16(0x3086)
 #define AR0144_SEQ_CTRL_PORT					CCI_REG16(0x3088)
 #define		AR0144_SEQUENCER_STOPPED				BIT(15)
 #define		AR0144_AUTO_INC_ON_READ					BIT(14)
 #define		AR0144_ACCESS_ADDRESS(n)				((n) & 0x3ff)
-#define AR0144_X_ADDR_START_CB					CCI_REG16(0x308a)
-#define AR0144_Y_ADDR_START_CB					CCI_REG16(0x308c)
-#define AR0144_X_ADDR_END_CB					CCI_REG16(0x308e)
-#define AR0144_Y_ADDR_END_CB					CCI_REG16(0x3090)
 #define AR0144_X_EVEN_INC					CCI_REG16(0x30a0)
 #define AR0144_X_ODD_INC					CCI_REG16(0x30a2)
 #define		AR0144_X_ODD_INC_SKIP(n)				(((n) << 1) - 1)
 #define AR0144_Y_EVEN_INC					CCI_REG16(0x30a4)
 #define AR0144_Y_ODD_INC					CCI_REG16(0x30a6)
 #define		AR0144_Y_ODD_INC_SKIP(n)				(((n) << 1) - 1)
-#define AR0144_Y_ODD_INC_CB					CCI_REG16(0x30a8)
-#define AR0144_FRAME_LINE_LENGTH_CB				CCI_REG16(0x30aa)
-#define AR0144_X_ODD_INC_CB					CCI_REG16(0x30ae)
 #define AR0144_DIGITAL_TEST					CCI_REG16(0x30b0)
 #define		AR0144_PLL_COMPLETE_BYPASS				BIT(14)
 #define		AR0144_PIXCLK_ON					BIT(8)
@@ -214,30 +158,10 @@
 #define		AR0144_TEMP_CLEAR_VALUE					BIT(5)
 #define		AR0144_TEMP_START_CONVERSION				BIT(4)
 #define		AR0144_TEMPSENS_POWER_ON				BIT(0)
-#define AR0144_GREEN1_GAIN_CB					CCI_REG16(0x30bc)
-#define AR0144_BLUE_GAIN_CB					CCI_REG16(0x30be)
-#define AR0144_RED_GAIN_CB					CCI_REG16(0x30c0)
-#define AR0144_GREEN2_GAIN_CB					CCI_REG16(0x30c2)
-#define AR0144_GLOBAL_GAIN_CB					CCI_REG16(0x30c4)
 #define AR0144_TEMPSENS_CALIB1					CCI_REG16(0x30c6)
 #define AR0144_TEMPSENS_CALIB2					CCI_REG16(0x30c8)
 #define AR0144_GRR_CONTROL1					CCI_REG16(0x30ce)
 #define AR0144_NOISE_PEDESTAL					CCI_REG16(0x30fe)
-#define AR0144_AECTRLREG					CCI_REG16(0x3100)
-#define		AR0144_MIN_ANA_GAIN(n)					((n) << 5)
-#define		AR0144_MIN_ANA_GAIN_MASK				GENMASK(6, 5)
-#define		AR0144_AUTO_DG_EN					BIT(4)
-#define		AR0144_AUTO_AG_EN					BIT(1)
-#define		AR0144_AE_ENABLE					BIT(0)
-#define AR0144_AE_LUMA_TARGET_REG				CCI_REG16(0x3102)
-#define AR0144_AE_MIN_EV_STEP_REG				CCI_REG16(0x3108)
-#define AR0144_AE_MAX_EV_STEP_REG				CCI_REG16(0x310a)
-#define AR0144_AE_DAMP_OFFSET_REG				CCI_REG16(0x310c)
-#define AR0144_AE_DAMP_GAIN_REG					CCI_REG16(0x310e)
-#define AR0144_AE_DAMP_MAX_REG					CCI_REG16(0x3110)
-#define AR0144_AE_MAX_EXPOSURE_REG				CCI_REG16(0x311c)
-#define AR0144_AE_MIN_EXPOSURE_REG				CCI_REG16(0x311e)
-#define AR0144_AE_COARSE_INTEGRATION_TIME			CCI_REG16(0x3164)
 #define AR0144_DELTA_DK_CONTROL					CCI_REG16(0x3180)
 #define		AR0144_DELTA_DK_SUB_EN					BIT(15)
 #define		AR0144_DELTA_DK_EVERY_FRAME				BIT(14)
@@ -275,8 +199,6 @@
 #define AR0144_SERIAL_CONTROL_STATUS				CCI_REG16(0x31c6)
 #define		AR0144_FRAMER_TEST_MODE					BIT(7)
 #define AR0144_SERIAL_CRC_0					CCI_REG16(0x31c8)
-#define AR0144_COMPANDING					CCI_REG16(0x31d0)
-#define		AR0144_COMPAND_EN					BIT(0)
 #define AR0144_STAT_FRAME_ID					CCI_REG16(0x31d2)
 #define AR0144_I2C_WRT_CHEKCSUM					CCI_REG16(0x31d6)
 #define AR0144_SERIAL_TEST					CCI_REG16(0x31d8)
@@ -321,11 +243,6 @@
 #define		AR0144_PLL_TEST_MODE					BIT(3)
 #define		AR0144_DRIVE_PIX_CLK					BIT(0)
 
-#define AR0144_MIN_CSI2_LINK_FREQ		150000000U
-#define AR0144_MAX_CSI2_LINK_FREQ		384000000U
-
-#define AR0144_MAX_PARALLEL_LINK_FREQ		74250000U
-
 /*
  * The pixel array contains 3856x2176 optically transparent pixels, including 8
  * border pixels on each side.
@@ -346,19 +263,16 @@
 #define AR0830_EMBEDDED_DATA_HEIGHT		2U
 
 /*
- * FIXME
- * Documentation indicates minimum horizontal and vertical blanking of 208
- * pixels and 27 lines respectively, which matches the default values for the
- * LINE_LENGTH_PCK and FRAME_LENGTH_LINES registers. Out-of-tree drivers are
- * known to successfully use 22 or 25 lines of vertical blanking. This is
- * likely related to the fact that the total number of rows per frame is equal
- * to FRAME_LENGTH_LINES plus a 5 lines overhead, as indicated in at least one
- * place in the documentation.
+ * The minimum horizontal blanking is not defined beside ensuring it covers the
+ * framing. 200 should be a large enough safe value. It could be lowered with
+ * more precise calculations.
+ *
+ * The minimum vertical blanking is 6 lines when automatic black level
+ * compensation is disabled, 14 when it is enabled, and 12 in binning mode. Use
+ * the maximum of those values for now.
  */
-#define AR0830_MIN_HBLANK			208U
+#define AR0830_MIN_HBLANK			200U
 #define AR0830_MIN_VBLANK			14U
-
-#define AR0144_FRAME_LENGTH_OVERHEAD		5U
 
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
@@ -450,6 +364,10 @@ struct ar0830 {
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *exposure;
+	struct {
+		struct v4l2_ctrl *again;
+		struct v4l2_ctrl *dgain;
+	};
 	struct v4l2_ctrl *test_data[4];
 	struct {
 		struct v4l2_ctrl *hflip;
@@ -859,358 +777,326 @@ static int ar0830_pll_calculate(struct ar0830 *sensor, struct ccs_pll *pll,
 	return 0;
 }
 
-// static int ar0830_pll_update(struct ar0830 *sensor,
-// 			     const struct ar0830_format_info *info)
-// {
-// 	u64 link_freq;
-// 	int ret;
+static int ar0830_pll_update(struct ar0830 *sensor,
+			     const struct ar0830_format_info *info)
+{
+	u64 link_freq;
+	int ret;
 
-// 	link_freq = sensor->bus_cfg.link_frequencies[sensor->link_freq->val];
-// 	ret = ar0830_pll_calculate(sensor, &sensor->pll, link_freq, info->bpp);
-// 	if (ret) {
-// 		dev_err(sensor->dev, "PLL calculations failed: %d\n", ret);
-// 		return ret;
-// 	}
+	link_freq = sensor->bus_cfg.link_frequencies[sensor->link_freq->val];
+	ret = ar0830_pll_calculate(sensor, &sensor->pll, link_freq, info->bpp);
+	if (ret) {
+		dev_err(sensor->dev, "PLL calculations failed: %d\n", ret);
+		return ret;
+	}
 
-// 	__v4l2_ctrl_s_ctrl_int64(sensor->pixel_rate,
-// 				 sensor->pll.pixel_rate_pixel_array);
+	__v4l2_ctrl_s_ctrl_int64(sensor->pixel_rate,
+				 sensor->pll.pixel_rate_pixel_array);
 
-// 	return 0;
-// }
+	return 0;
+}
 
-// /* -----------------------------------------------------------------------------
-//  * V4L2 controls
-//  */
+/* -----------------------------------------------------------------------------
+ * V4L2 controls
+ */
 
-// static const char * const ar0830_test_pattern_menu[] = {
-// 	"Disabled",
-// 	"Solid color",
-// 	"Full Color Bars",
-// 	"Fade to Gray Color Bars",
-// 	"Walking 1",
-// };
+static const char * const ar0830_test_pattern_menu[] = {
+	"Disabled",
+	"Solid Colour",
+	"100% Color Bars",
+	"Fade to Grey Color Bars",
+	"PN9",
+	"100% Color Tile",
+	"Walking 1",
+};
 
-// static const u32 ar0830_test_pattern_values[] = {
-// 	AR0830_TEST_PATTERN_NONE,
-// 	AR0830_TEST_PATTERN_SOLID,
-// 	AR0830_TEST_PATTERN_BARS,
-// 	AR0830_TEST_PATTERN_BARS_FADE,
-// 	AR0830_TEST_PATTERN_WALKING_1S,
-// };
+static const u32 ar0830_test_pattern_values[] = {
+	CCS_TEST_PATTERN_MODE_NONE,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS,
+	CCS_TEST_PATTERN_MODE_FADE_TO_GREY,
+	CCS_TEST_PATTERN_MODE_PN9,
+	CCS_TEST_PATTERN_MODE_COLOR_TILE,
+	CCS_TEST_PATTERN_MODE_NONE | AR0830_TEST_PATTERN_MODE_MARCHING_1S,
+};
 
-// static void ar0830_update_link_freqs(struct ar0830 *sensor,
-// 				     const struct ar0830_format_info *info)
-// {
-// 	u64 valid_link_freqs;
-// 	unsigned int index;
-// 	unsigned int min;
-// 	unsigned int max;
+static void ar0830_update_link_freqs(struct ar0830 *sensor,
+				     const struct ar0830_format_info *info)
+{
+	u64 valid_link_freqs;
+	unsigned int index;
+	unsigned int min;
+	unsigned int max;
 
-// 	index = info - ar0830_formats;
-// 	valid_link_freqs = sensor->valid_link_freqs[index];
+	index = info - ar0830_formats;
+	valid_link_freqs = sensor->valid_link_freqs[index];
 
-// 	min = __ffs(valid_link_freqs);
-// 	max = __fls(valid_link_freqs);
+	min = __ffs(valid_link_freqs);
+	max = __fls(valid_link_freqs);
 
-// 	__v4l2_ctrl_modify_range(sensor->link_freq, min, max, ~valid_link_freqs,
-// 				 min);
-// }
+	__v4l2_ctrl_modify_range(sensor->link_freq, min, max, ~valid_link_freqs,
+				 min);
+}
 
-// static int ar0830_update_exposure(struct ar0830 *sensor,
-// 				  const struct v4l2_rect *crop)
-// {
-// 	unsigned int max;
+static int ar0830_update_exposure(struct ar0830 *sensor,
+				  const struct v4l2_rect *crop)
+{
+	unsigned int max;
 
-// 	/* The coarse integration time is limited to FRAME_LENGTH_LINES - 1. */
-// 	max = crop->height + sensor->vblank->val - 1
-// 	    - AR0830_FRAME_LENGTH_OVERHEAD;
-// 	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
-// }
+	/* The coarse integration time is limited to FRAME_LENGTH_LINES. */
+	max = crop->height + sensor->vblank->val;
+	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
+}
 
-// static void ar0830_update_blanking(struct ar0830 *sensor,
-// 				   const struct v4l2_subdev_state *state)
-// {
-// 	const struct v4l2_rect *crop;
-// 	unsigned int min;
-// 	unsigned int max;
+static void ar0830_update_blanking(struct ar0830 *sensor,
+				   const struct v4l2_subdev_state *state)
+{
+	const struct v4l2_rect *crop;
+	unsigned int max;
 
-// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
 
-// 	/*
-// 	 * Horizontally, the line length (in pixel clocks), programmed in the
-// 	 * LINE_LENGTH_PCK register, is equal to the sum of the crop width and
-// 	 * the horizontal blanking. The sensor has lower and upper bounds for
-// 	 * the LINE_LENGTH_PCK value, as well as a lower bound for the
-// 	 * horizontal blanking.
-// 	 */
-// 	min = max_t(int, AR0830_MIN_LINE_LENGTH_PCK - crop->width,
-// 		    AR0830_MIN_HBLANK);
-// 	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
-// 	__v4l2_ctrl_modify_range(sensor->hblank, min, max, 2, min);
+	/*
+	 * Horizontally, the line length (in pixel clocks), programmed in the
+	 * LINE_LENGTH_PCK register, is equal to the sum of the crop width and
+	 * the horizontal blanking. The sensor has an upper bounds for the
+	 * LINE_LENGTH_PCK value, as well as a lower bound for the horizontal
+	 * blanking.
+	 */
+	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
+	__v4l2_ctrl_modify_range(sensor->hblank, AR0830_MIN_HBLANK, max, 4,
+				 AR0830_MIN_HBLANK);
 
-// 	/*
-// 	 * Vertically, the situation is more complicated. The frame length (in
-// 	 * lines) is equal to the FRAME_LENGTH_LINES register value plus 5
-// 	 * lines of overhead. This needs to be taken into account for the
-// 	 * VBLANK calculation.
-// 	 */
-// 	min = max_t(int, AR0830_MIN_FRAME_LENGTH_LINES - crop->height +
-// 		    AR0830_FRAME_LENGTH_OVERHEAD, AR0830_MIN_VBLANK);
-// 	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height
-// 	    + AR0830_FRAME_LENGTH_OVERHEAD;
-// 	__v4l2_ctrl_modify_range(sensor->vblank, min, max, 1, min);
+	/*
+	 * Vertically, the frame length (in lines), programmed in the
+	 * FRAME_LENGTH_LINES register, is equal to the sum of the crop height
+	 * and the vertical blanking. The sensor has an upper bounds for the
+	 * FRAME_LENGTH_LINES value, as well as a lower bound for the vertical
+	 * blanking.
+         */
+	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height;
+	__v4l2_ctrl_modify_range(sensor->vblank, AR0830_MIN_VBLANK, max, 1,
+				 AR0830_MIN_VBLANK);
 
-// 	ar0830_update_exposure(sensor, crop);
-// }
+	ar0830_update_exposure(sensor, crop);
+}
 
-// static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
-// {
-// 	struct ar0830 *sensor = container_of(ctrl->handler, struct ar0830, ctrls);
-// 	const struct v4l2_subdev_state *state;
-// 	const struct v4l2_mbus_framefmt *format;
-// 	const struct ar0830_format_info *info;
-// 	const struct v4l2_rect *crop;
-// 	int ret = 0;
+static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
+{
+	struct ar0830 *sensor = container_of(ctrl->handler, struct ar0830, ctrls);
+	const struct v4l2_subdev_state *state;
+	const struct v4l2_mbus_framefmt *format;
+	const struct ar0830_format_info *info;
+	const struct v4l2_rect *crop;
+	int ret = 0;
 
-// 	/*
-// 	 * Return immediately for controls that don't need to be applied to the
-// 	 * device.
-// 	 */
-// 	if (ctrl->flags & (V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_GRABBED))
-// 		return 0;
+	/*
+	 * Return immediately for controls that don't need to be applied to the
+	 * device.
+	 */
+	if (ctrl->flags & (V4L2_CTRL_FLAG_READ_ONLY | V4L2_CTRL_FLAG_GRABBED))
+		return 0;
 
-// 	/*
-// 	 * First process controls that update other parts of the device
-// 	 * configuration.
-// 	 */
-// 	state = v4l2_subdev_get_locked_active_state(&sensor->sd);
-// 	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-// 					      AR0830_STREAM_IMAGE);
-// 	info = ar0830_format_info(sensor, format->code, true);
-// 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+	/*
+	 * First process controls that update other parts of the device
+	 * configuration.
+	 */
+	state = v4l2_subdev_get_locked_active_state(&sensor->sd);
+	format = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					      AR0830_STREAM_IMAGE);
+	info = ar0830_format_info(sensor, format->code, true);
+	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
 
-// 	switch (ctrl->id) {
-// 	case V4L2_CID_VBLANK:
-// 		ret = ar0830_update_exposure(sensor, crop);
-// 		break;
+	switch (ctrl->id) {
+	case V4L2_CID_VBLANK:
+		ret = ar0830_update_exposure(sensor, crop);
+		break;
 
-// 	case V4L2_CID_LINK_FREQ:
-// 		ret = ar0830_pll_update(sensor, info);
-// 		break;
+	case V4L2_CID_LINK_FREQ:
+		ret = ar0830_pll_update(sensor, info);
+		break;
 
-// 	default:
-// 		break;
-// 	}
+	default:
+		break;
+	}
 
-// 	if (ret)
-// 		return ret;
+	if (ret)
+		return ret;
 
-// 	/*
-// 	 * Apply controls to the hardware. If power is down, they controls will
-// 	 * be applied when starting streaming.
-// 	 */
-// 	if (!pm_runtime_get_if_in_use(sensor->dev))
-// 		return 0;
+	/*
+	 * Apply controls to the hardware. If power is down, the controls will
+	 * be applied when starting streaming.
+	 */
+	if (!pm_runtime_get_if_in_use(sensor->dev))
+		return 0;
 
-// 	switch (ctrl->id) {
-// 	case V4L2_CID_ANALOGUE_GAIN:
-// 		cci_write(sensor->regmap, AR0830_ANALOG_GAIN, ctrl->val, &ret);
-// 		break;
+	switch (ctrl->id) {
+	case V4L2_CID_ANALOGUE_GAIN:
+	case V4L2_CID_DIGITAL_GAIN:
+		cci_write(sensor->regmap, AR0830_GAIN_CODE,
+			  (sensor->again->val << 3) | sensor->dgain->val, &ret);
+		break;
 
-// 	case V4L2_CID_DIGITAL_GAIN:
-// 		cci_write(sensor->regmap, AR0830_GLOBAL_GAIN, ctrl->val, &ret);
-// 		break;
+	case V4L2_CID_EXPOSURE:
+		cci_write(sensor->regmap, CCS_R_COARSE_INTEGRATION_TIME,
+			  ctrl->val, &ret);
+		break;
 
-// 	case V4L2_CID_EXPOSURE:
-// 		cci_write(sensor->regmap, AR0830_COARSE_INTEGRATION_TIME,
-// 			  ctrl->val, &ret);
-// 		break;
+	case V4L2_CID_HBLANK:
+		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK,
+			  crop->width + ctrl->val, &ret);
+		break;
 
-// 	case V4L2_CID_HBLANK:
-// 		cci_write(sensor->regmap, AR0830_LINE_LENGTH_PCK,
-// 			  crop->width + ctrl->val, &ret);
-// 		break;
+	case V4L2_CID_VBLANK:
+		cci_write(sensor->regmap, CCS_R_FRAME_LENGTH_LINES,
+			  crop->height + ctrl->val, &ret);
+		break;
 
-// 	case V4L2_CID_VBLANK:
-// 		cci_write(sensor->regmap, AR0830_FRAME_LENGTH_LINES,
-// 			  crop->height + ctrl->val - AR0830_FRAME_LENGTH_OVERHEAD,
-// 			  &ret);
-// 		break;
+	case V4L2_CID_TEST_PATTERN:
+		cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
+			  ar0830_test_pattern_values[ctrl->val], &ret);
+		break;
 
-// 	case V4L2_CID_TEST_PATTERN:
-// 		cci_write(sensor->regmap, AR0830_TEST_PATTERN_MODE,
-// 			  ar0830_test_pattern_values[ctrl->val], &ret);
+	case V4L2_CID_TEST_PATTERN_RED:
+	case V4L2_CID_TEST_PATTERN_GREENR:
+	case V4L2_CID_TEST_PATTERN_BLUE:
+	case V4L2_CID_TEST_PATTERN_GREENB:
+		cci_write(sensor->regmap, CCS_R_GROUPED_PARAMETER_HOLD,
+			  1, &ret);
 
-// 		/*
-// 		 * Register 0x3044 is not documented, but mentioned in the test
-// 		 * pattern configuration. Bits [5:4] should be set to 0 to
-// 		 * avoid clipping pixel values to 0xf70.
-// 		 */
-// 		cci_write(sensor->regmap, CCI_REG16(0x3044),
-// 			  ctrl->val ? 0x0400 : 0x0410, &ret);
-// 		break;
+		cci_write(sensor->regmap, CCS_R_TEST_DATA_RED,
+			  sensor->test_data[0]->val, &ret);
+		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENR,
+			  sensor->test_data[1]->val, &ret);
+		cci_write(sensor->regmap, CCS_R_TEST_DATA_BLUE,
+			  sensor->test_data[2]->val, &ret);
+		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENB,
+			  sensor->test_data[3]->val, &ret);
 
-// 	case V4L2_CID_TEST_PATTERN_RED:
-// 	case V4L2_CID_TEST_PATTERN_GREENR:
-// 	case V4L2_CID_TEST_PATTERN_BLUE:
-// 	case V4L2_CID_TEST_PATTERN_GREENB:
-// 		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
-// 			  1, &ret);
+		cci_write(sensor->regmap, CCS_R_GROUPED_PARAMETER_HOLD,
+			  0, &ret);
+		break;
 
-// 		cci_write(sensor->regmap, AR0830_TEST_DATA_RED,
-// 			  sensor->test_data[0]->val, &ret);
-// 		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENR,
-// 			  sensor->test_data[1]->val, &ret);
-// 		cci_write(sensor->regmap, AR0830_TEST_DATA_BLUE,
-// 			  sensor->test_data[2]->val, &ret);
-// 		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENB,
-// 			  sensor->test_data[3]->val, &ret);
+	case V4L2_CID_HFLIP:
+	case V4L2_CID_VFLIP:
+	{
+		u16 reg = 0;
 
-// 		cci_write(sensor->regmap, AR0830_GROUPED_PARAMETER_HOLD_,
-// 			  0, &ret);
-// 		break;
+		if (sensor->hflip->val)
+			reg |= CCS_IMAGE_ORIENTATION_HORIZONTAL_MIRROR;
+		if (sensor->vflip->val)
+			reg |= CCS_IMAGE_ORIENTATION_VERTICAL_FLIP;
 
-// 	case V4L2_CID_HFLIP:
-// 	case V4L2_CID_VFLIP:
-// 	{
-// 		u16 reg = 0;
+		cci_write(sensor->regmap, CCS_R_IMAGE_ORIENTATION, reg, &ret);
+		break;
+	}
 
-// 		if (sensor->hflip->val)
-// 			reg |= AR0830_ORIENTATION_HORIZ_MIRROR;
-// 		if (sensor->vflip->val)
-// 			reg |= AR0830_ORIENTATION_VERT_FLIP;
+	case V4L2_CID_LINK_FREQ:
+		break;
 
-// 		cci_write(sensor->regmap, AR0830_IMAGE_ORIENTATION, reg, &ret);
-// 		break;
-// 	}
+	default:
+		ret = -EINVAL;
+		break;
+	}
 
-// 	case V4L2_CID_EXPOSURE_AUTO:
-// 		cci_write(sensor->regmap, AR0830_AECTRLREG,
-// 			  ctrl->val == V4L2_EXPOSURE_AUTO ?
-// 			  AR0830_AUTO_AG_EN | AR0830_AE_ENABLE : 0, &ret);
-// 		break;
+	pm_runtime_mark_last_busy(sensor->dev);
+	pm_runtime_put_autosuspend(sensor->dev);
 
-// 	case V4L2_CID_COMPANDING:
-// 		cci_write(sensor->regmap, AR0830_COMPANDING,
-// 			  ctrl->val == V4L2_COMPANDING_COMPRESS ?
-// 			  AR0830_COMPAND_EN : 0, &ret);
-// 		break;
+	return ret;
+}
 
-// 	case V4L2_CID_LINK_FREQ:
-// 		break;
+static const struct v4l2_ctrl_ops ar0830_ctrl_ops = {
+	.s_ctrl = ar0830_s_ctrl,
+};
 
-// 	default:
-// 		ret = -EINVAL;
-// 		break;
-// 	}
+static int ar0830_init_ctrls(struct ar0830 *sensor)
+{
+	static const u32 test_pattern_ctrls[] = {
+		V4L2_CID_TEST_PATTERN_RED,
+		V4L2_CID_TEST_PATTERN_GREENR,
+		V4L2_CID_TEST_PATTERN_BLUE,
+		V4L2_CID_TEST_PATTERN_GREENB,
+	};
+	struct v4l2_fwnode_device_properties props;
+	unsigned int i;
+	int ret;
 
-// 	pm_runtime_mark_last_busy(sensor->dev);
-// 	pm_runtime_put_autosuspend(sensor->dev);
+	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
+	if (ret < 0)
+		return ret;
 
-// 	return ret;
-// }
+	v4l2_ctrl_handler_init(&sensor->ctrls, 16);
 
-// static const struct v4l2_ctrl_ops ar0830_ctrl_ops = {
-// 	.s_ctrl = ar0830_s_ctrl,
-// };
+	v4l2_ctrl_new_fwnode_properties(&sensor->ctrls, &ar0830_ctrl_ops,
+					&props);
 
-// static int ar0830_init_ctrls(struct ar0830 *sensor)
-// {
-// 	static const u32 test_pattern_ctrls[] = {
-// 		V4L2_CID_TEST_PATTERN_RED,
-// 		V4L2_CID_TEST_PATTERN_GREENR,
-// 		V4L2_CID_TEST_PATTERN_BLUE,
-// 		V4L2_CID_TEST_PATTERN_GREENB,
-// 	};
-// 	struct v4l2_fwnode_device_properties props;
-// 	unsigned int i;
-// 	int ret;
+	/*
+	 * Set the link frequency, pixel rate, horizontal blanking and vertical
+	 * blanking and exposure to hardcoded values. They will be updated by
+	 * ar0830_update_link_freqs(), ar0830_pll_update() and
+	 * ar0830_update_blanking().
+	 */
+	sensor->pixel_rate =
+		v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+				  V4L2_CID_PIXEL_RATE, 1, INT_MAX, 1, 1);
+	sensor->link_freq =
+		v4l2_ctrl_new_int_menu(&sensor->ctrls, &ar0830_ctrl_ops,
+				       V4L2_CID_LINK_FREQ,
+				       sensor->bus_cfg.nr_of_link_frequencies - 1, 0,
+				       sensor->bus_cfg.link_frequencies);
 
-// 	ret = v4l2_fwnode_device_parse(sensor->dev, &props);
-// 	if (ret < 0)
-// 		return ret;
+	sensor->hblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					   V4L2_CID_HBLANK, AR0830_MIN_HBLANK,
+					   AR0830_MIN_HBLANK, 2, AR0830_MIN_HBLANK);
+	sensor->vblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					   V4L2_CID_VBLANK, AR0830_MIN_VBLANK,
+					   AR0830_MIN_VBLANK, 1, AR0830_MIN_VBLANK);
 
-// 	v4l2_ctrl_handler_init(&sensor->ctrls, 18);
+	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					     V4L2_CID_EXPOSURE, 1,
+					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
+					     1, 16);
 
-// 	v4l2_ctrl_new_fwnode_properties(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					&props);
+	/*
+	 * The total gain is expressed in 0.375 dB increments and ranges from 0
+	 * to 143. Analog gain has a 3 dB granularity, and the finer steps are
+	 * covered by digital gain.
+	 */
+	sensor->again = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					  V4L2_CID_ANALOGUE_GAIN, 0, 143 / 8,
+					  1, 0);
+	sensor->dgain = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					  V4L2_CID_DIGITAL_GAIN, 0, 7, 1, 0);
 
-// 	/*
-// 	 * Set the link frequency, pixel rate, horizontal blanking and vertical
-// 	 * blanking and exposure to hardcoded values. They will be updated by
-// 	 * ar0830_update_link_freqs(), ar0830_pll_update() and
-// 	 * ar0830_update_blanking().
-// 	 */
-// 	sensor->pixel_rate =
-// 		v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 				  V4L2_CID_PIXEL_RATE, 1, INT_MAX, 1, 1);
-// 	sensor->link_freq =
-// 		v4l2_ctrl_new_int_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-// 				       V4L2_CID_LINK_FREQ,
-// 				       sensor->bus_cfg.nr_of_link_frequencies - 1, 0,
-// 				       sensor->bus_cfg.link_frequencies);
+	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
+				     V4L2_CID_TEST_PATTERN,
+				     ARRAY_SIZE(ar0830_test_pattern_menu) - 1,
+				     0, 0, ar0830_test_pattern_menu);
 
-// 	sensor->hblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					   V4L2_CID_HBLANK, AR0830_MIN_HBLANK,
-// 					   AR0830_MIN_HBLANK, 2, AR0830_MIN_HBLANK);
-// 	sensor->vblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					   V4L2_CID_VBLANK, AR0830_MIN_VBLANK,
-// 					   AR0830_MIN_VBLANK, 1, AR0830_MIN_VBLANK);
+	for (i = 0; i < ARRAY_SIZE(test_pattern_ctrls); ++i)
+		sensor->test_data[i] =
+			v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					  test_pattern_ctrls[i], 0, 1023, 1, 0);
 
-// 	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					     V4L2_CID_EXPOSURE, 1,
-// 					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
-// 					     1, 16);
+	sensor->hflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					  V4L2_CID_HFLIP, 0, 1, 1, 0);
+	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
+					  V4L2_CID_VFLIP, 0, 1, 1, 0);
 
-// 	/*
-// 	 * The sensor analogue gain is split in an exponential coarse gain and
-// 	 * a fine gain. The minimum recommended gain is 1.6842, which maps to a
-// 	 * gain code of 13. Set the minimum to 0 to expose the whole range of
-// 	 * possible values, and the default to the recommended minimum.
-// 	 */
-// 	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 			  V4L2_CID_ANALOGUE_GAIN, 0, 79, 1, 13);
+	if (sensor->ctrls.error) {
+		ret = sensor->ctrls.error;
+		v4l2_ctrl_handler_free(&sensor->ctrls);
+		return ret;
+	}
 
-// 	v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 			  V4L2_CID_DIGITAL_GAIN, 0, 0x7ff, 1, 0x080);
+	v4l2_ctrl_cluster(4, sensor->test_data);
+	v4l2_ctrl_cluster(2, &sensor->again);
+	v4l2_ctrl_cluster(2, &sensor->hflip);
 
-// 	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-// 			       V4L2_CID_EXPOSURE_AUTO, V4L2_EXPOSURE_MANUAL,
-// 			       ~(BIT(V4L2_EXPOSURE_AUTO) | BIT(V4L2_EXPOSURE_MANUAL)),
-// 			       V4L2_EXPOSURE_MANUAL);
+	sensor->sd.ctrl_handler = &sensor->ctrls;
 
-// 	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
-// 				     V4L2_CID_TEST_PATTERN,
-// 				     ARRAY_SIZE(ar0830_test_pattern_menu) - 1,
-// 				     0, 0, ar0830_test_pattern_menu);
-
-// 	for (i = 0; i < ARRAY_SIZE(test_pattern_ctrls); ++i)
-// 		sensor->test_data[i] =
-// 			v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					  test_pattern_ctrls[i], 0, 4095, 1, 0);
-
-// 	sensor->hflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
-// 	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-// 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
-
-// 	v4l2_ctrl_new_std_menu(&sensor->ctrls, &ar0830_ctrl_ops,
-// 			       V4L2_CID_COMPANDING, V4L2_COMPANDING_COMPRESS, 0,
-// 			       V4L2_COMPANDING_LINEAR);
-
-// 	if (sensor->ctrls.error) {
-// 		ret = sensor->ctrls.error;
-// 		v4l2_ctrl_handler_free(&sensor->ctrls);
-// 		return ret;
-// 	}
-
-// 	v4l2_ctrl_cluster(4, sensor->test_data);
-// 	v4l2_ctrl_cluster(2, &sensor->hflip);
-
-// 	sensor->sd.ctrl_handler = &sensor->ctrls;
-
-// 	return 0;
-// }
+	return 0;
+}
 
 /* -----------------------------------------------------------------------------
  * V4L2 subdev operations
@@ -1358,8 +1244,9 @@ static int ar0830_set_fmt(struct v4l2_subdev *sd,
 	if (format->which != V4L2_SUBDEV_FORMAT_ACTIVE)
 		return 0;
 
-	// ar0830_update_link_freqs(sensor, info);
-	// ar0830_pll_update(sensor, info);
+	ar0830_update_link_freqs(sensor, info);
+	ar0830_pll_update(sensor, info);
+	ar0830_update_blanking(sensor, state);
 
 	return 0;
 }
@@ -1411,6 +1298,7 @@ static int ar0830_set_selection(struct v4l2_subdev *sd,
 				struct v4l2_subdev_state *state,
 				struct v4l2_subdev_selection *sel)
 {
+	struct ar0830 *sensor = to_ar0830(sd);
 	struct v4l2_mbus_framefmt *fmt;
 	struct v4l2_rect *compose;
 	struct v4l2_rect *crop;
@@ -1465,6 +1353,9 @@ static int ar0830_set_selection(struct v4l2_subdev *sd,
 
 		compose->width = crop->width;
 		compose->height = crop->height;
+
+		if (sel->which == V4L2_SUBDEV_FORMAT_ACTIVE)
+			ar0830_update_blanking(sensor, state);
 		break;
 
 	case V4L2_SEL_TGT_COMPOSE:
@@ -1756,10 +1647,9 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 	if (ret)
 		return ret;
 
-	// \todo reactivate
-	// ret = ar0830_init_ctrls(sensor);
-	// if (ret)
-	// 	goto err_entity;
+	ret = ar0830_init_ctrls(sensor);
+	if (ret)
+		goto err_entity;
 
 	sensor->sd.state_lock = sensor->ctrls.lock;
 	ret = v4l2_subdev_init_finalize(&sensor->sd);
@@ -1775,10 +1665,9 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 					      AR0830_STREAM_IMAGE);
 	info = ar0830_format_info(sensor, format->code, true);
 
-	// \todo reactivate
-	// ar0830_update_link_freqs(sensor, info);
-	// ar0830_pll_update(sensor, info);
-	// ar0830_update_blanking(sensor, state);
+	ar0830_update_link_freqs(sensor, info);
+	ar0830_pll_update(sensor, info);
+	ar0830_update_blanking(sensor, state);
 
 	v4l2_subdev_unlock_state(state);
 
@@ -1786,7 +1675,7 @@ static int ar0830_init_subdev(struct ar0830 *sensor)
 
 err_ctrls:
 	v4l2_ctrl_handler_free(&sensor->ctrls);
-//err_entity:
+err_entity:
 	media_entity_cleanup(&sd->entity);
 	return ret;
 }
