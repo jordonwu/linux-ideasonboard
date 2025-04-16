@@ -21,10 +21,6 @@
 #define RPI_CAM_MIPI_DVDD_MICROVOLT	1050000
 #define RPI_CAM_MIPI_USE_AP1302		0
 
-#define RPI_CAM_MIPI_AVDD_DELAY 2000
-#define RPI_CAM_MIPI_DVDD_DELAY 2000
-#define RPI_CAM_MIPI_VDDIO_DELAY 250
-
 #include "imx8mp-debix-model-a-rpi-cam.dtsi"
 
 #if RPI_CAM_MIPI_USE_AP1302
