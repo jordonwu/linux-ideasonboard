@@ -1226,6 +1226,7 @@ static int ar0144_set_fmt(struct v4l2_subdev *sd,
 
 	ar0144_update_link_freqs(sensor, info);
 	ar0144_pll_update(sensor, info);
+	ar0144_update_blanking(sensor, state);
 
 	return 0;
 }
@@ -1275,6 +1276,7 @@ static int ar0144_set_selection(struct v4l2_subdev *sd,
 				struct v4l2_subdev_state *state,
 				struct v4l2_subdev_selection *sel)
 {
+	struct ar0144 *sensor = to_ar0144(sd);
 	struct v4l2_mbus_framefmt *fmt;
 	struct v4l2_rect *compose;
 	struct v4l2_rect *crop;
@@ -1313,6 +1315,9 @@ static int ar0144_set_selection(struct v4l2_subdev *sd,
 
 		compose->width = crop->width;
 		compose->height = crop->height;
+
+		if (sel->which == V4L2_SUBDEV_FORMAT_ACTIVE)
+			ar0144_update_blanking(sensor, state);
 		break;
 
 	case V4L2_SEL_TGT_COMPOSE:
