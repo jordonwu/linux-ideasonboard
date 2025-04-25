@@ -261,17 +261,17 @@ static const struct ar0830_model ar0830_model_rgb_ir = {
 static const struct ar0830_format_info ar0830_formats[] = {
 	{
 /* RAW12 is only available in eDR mode, not supported yet.
-		.mbus = MEDIA_BUS_FMT_Y12_1X12,
+		.mbus = MEDIA_BUS_FMT_SGRBG12_1X12,
 		.edata = MEDIA_BUS_FMT_META_12,
 		.bpp = 12,
 		.dt = MIPI_CSI2_DT_RAW12,
 	}, { */
-		.mbus = MEDIA_BUS_FMT_Y10_1X10,
+		.mbus = MEDIA_BUS_FMT_SGRBG10_1X10,
 		.edata = MEDIA_BUS_FMT_META_10,
 		.bpp = 10,
 		.dt = MIPI_CSI2_DT_RAW10,
 	}, {
-		.mbus = MEDIA_BUS_FMT_Y8_1X8,
+		.mbus = MEDIA_BUS_FMT_SGRBG8_1X8,
 		.edata = MEDIA_BUS_FMT_META_8,
 		.bpp = 8,
 		.dt = MIPI_CSI2_DT_RAW8,
