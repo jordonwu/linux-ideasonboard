@@ -211,7 +211,9 @@
  * the maximum of those values for now.
  */
 #define AR0830_MIN_HBLANK			200U
+#define AR0830_DEF_HBLANK			672U
 #define AR0830_MIN_VBLANK			14U
+#define AR0830_DEF_VBLANK			56U
 
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
@@ -939,7 +941,7 @@ static void ar0830_update_blanking(struct ar0830 *sensor,
 	 */
 	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
 	__v4l2_ctrl_modify_range(sensor->hblank, AR0830_MIN_HBLANK, max, 4,
-				 AR0830_MIN_HBLANK);
+				 AR0830_DEF_HBLANK);
 
 	/*
 	 * Vertically, the frame length (in lines), programmed in the
@@ -950,7 +952,7 @@ static void ar0830_update_blanking(struct ar0830 *sensor,
          */
 	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height;
 	__v4l2_ctrl_modify_range(sensor->vblank, AR0830_MIN_VBLANK, max, 1,
-				 AR0830_MIN_VBLANK);
+				 AR0830_DEF_VBLANK);
 
 	ar0830_update_exposure(sensor, crop);
 }
@@ -1120,11 +1122,11 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 				       sensor->bus_cfg.link_frequencies);
 
 	sensor->hblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					   V4L2_CID_HBLANK, AR0830_MIN_HBLANK,
-					   AR0830_MIN_HBLANK, 2, AR0830_MIN_HBLANK);
+					   V4L2_CID_HBLANK, AR0830_DEF_HBLANK,
+					   AR0830_DEF_HBLANK, 1, AR0830_DEF_HBLANK);
 	sensor->vblank = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					   V4L2_CID_VBLANK, AR0830_MIN_VBLANK,
-					   AR0830_MIN_VBLANK, 1, AR0830_MIN_VBLANK);
+					   V4L2_CID_VBLANK, AR0830_DEF_VBLANK,
+					   AR0830_DEF_VBLANK, 1, AR0830_DEF_VBLANK);
 
 	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					     V4L2_CID_EXPOSURE, 1,
