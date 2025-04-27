@@ -1131,7 +1131,7 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					     V4L2_CID_EXPOSURE, 1,
 					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
-					     1, 16);
+					     1, 26);
 
 	/*
 	 * The total gain is expressed in 0.375 dB increments and ranges from 0
