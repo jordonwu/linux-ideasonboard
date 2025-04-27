@@ -611,6 +611,20 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	 */
 	bgap = AR0830_CONVERT_DPHY_PARAM(45, USEC_PER_SEC * 512);
 
+/*	cfg.clk_pre = 3;
+	cfg.clk_post = 15;
+	cfg.clk_prepare = 7;
+	cfg.clk_zero = 45;
+	cfg.clk_trail = 10;
+	cfg.hs_exit = 16;
+	cfg.hs_prepare = 8;
+	cfg.hs_zero = 15;
+	cfg.hs_trail = 11;
+	cfg.lpx = 9;
+	cfg.init = 15;
+	cfg.wakeup = 19;
+	bgap = 12;*/
+
 	cci_write(sensor->regmap, AR0830_MIPI_TIMING_0,
 		  AR0830_MIPI_T_HS_PREPARE(cfg.hs_prepare) |
 		  AR0830_MIPI_T_HS_ZERO(cfg.hs_zero) |
@@ -638,6 +652,7 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	 * specification is 2^15 (32768) UIs.
 	 */
 	tskewcal = DIV_ROUND_UP(32768, sensor->pll.bits_per_pixel);
+//	tskewcal = 3317;
 	cci_write(sensor->regmap, AR0830_MIPI_INIT_CALIBRATION_TSKEWCAL,
 		  tskewcal, &ret);
 
