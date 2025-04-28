@@ -72,6 +72,11 @@
 #define AR0830_TEST_PATTERN_MODE_MARCHING_1S			BIT(8)
 
 /* Manufacturer-specific registers */
+#define AR0830_GAIN_TABLE_CTRL					CCI_REG16(0x3060)
+#define AR0830_GAIN_TABLE_ZONE_REGISTER_UPDATE(n)		((n) << 8)
+#define AR0830_GAIN_TABLE_SEL_ZT2				BIT(2)
+#define AR0830_GAIN_TABLE_SEL_GT2				BIT(1)
+#define AR0830_GAIN_TABLE_EN					BIT(0)
 #define AR0830_GAIN_CODE					CCI_REG16(0x3062)
 
 #define AR0830_ADDR_CTRL					CCI_REG16(0x328e)
@@ -482,6 +487,64 @@ static const struct cci_reg_sequence ar0830_pixel_settings_slow[] = {
 	{ CCI_REG16(0x549e), 0x14e3 },
 };
 
+static const struct cci_reg_sequence ar0830_gain_table[] = {
+	/* Analog gain LUT */
+	{ CCI_REG16(0x5500), 0x0000 },
+	{ CCI_REG16(0x5502), 0x0001 },
+	{ CCI_REG16(0x5504), 0x0006 },
+	{ CCI_REG16(0x5506), 0x0008 },
+	{ CCI_REG16(0x5508), 0x000f },
+	{ CCI_REG16(0x550a), 0x0010 },
+	{ CCI_REG16(0x550c), 0x0011 },
+	{ CCI_REG16(0x550e), 0x0012 },
+	{ CCI_REG16(0x5510), 0x0016 },
+	{ CCI_REG16(0x5512), 0x0018 },
+	{ CCI_REG16(0x5514), 0x0021 },
+	{ CCI_REG16(0x5516), 0x0023 },
+	{ CCI_REG16(0x5518), 0x0026 },
+	{ CCI_REG16(0x551a), 0x0028 },
+	{ CCI_REG16(0x551c), 0x002f },
+	{ CCI_REG16(0x551e), 0x0030 },
+	/* Coarse Table1 */
+	{ CCI_REG16(0x5400), 0x100 },
+	{ CCI_REG16(0x5402), 0x2106 },
+	{ CCI_REG16(0x5404), 0x1103 },
+	{ CCI_REG16(0x5406), 0x3103 },
+	{ CCI_REG16(0x5408), 0x6103 },
+	{ CCI_REG16(0x540a), 0x9103 },
+	{ CCI_REG16(0x540c), 0xa103 },
+	{ CCI_REG16(0x540e), 0xd103 },
+	{ CCI_REG16(0x5410), 0xf110 },
+	{ CCI_REG16(0x5412), 0xe102 },
+	{ CCI_REG16(0x5414), 0xf15e },
+	{ CCI_REG16(0x5416), 0xf1ee },
+	{ CCI_REG16(0x5418), 0xf2ba },
+	{ CCI_REG16(0x541a), 0xf3da },
+	{ CCI_REG16(0x541c), 0xf571 },
+	{ CCI_REG16(0x541e), 0xf7b0 },
+	{ CCI_REG16(0x5420), 0xfadd },
+	{ CCI_REG16(0x5422), 0xff58 },
+	{ CCI_REG16(0x5424), 0xfffa },
+	{ CCI_REG16(0x5426), 0x5557 },
+	{ CCI_REG16(0x5428), 0x0005 },
+	/* Zone Table1 */
+	{ CCI_REG16(0x542a), 0xa550 },
+	{ CCI_REG16(0x542c), 0xaaaa },
+	{ CCI_REG16(0x542e), 0x000a },
+
+	{ CCI_REG16(0x5460), 0x2269 },
+	{ CCI_REG16(0x5462), 0x0b8f },
+	{ CCI_REG16(0x5464), 0x0b8f },
+	{ CCI_REG16(0x5466), 0x098b },
+	{ CCI_REG16(0x5498), 0x2263 },
+	{ CCI_REG16(0x549a), 0x54e2 },
+	{ CCI_REG16(0x549c), 0x54e3 },
+	{ CCI_REG16(0x549e), 0x54e3 },
+
+	{ AR0830_GAIN_TABLE_CTRL, AR0830_GAIN_TABLE_ZONE_REGISTER_UPDATE(255) |
+				  AR0830_GAIN_TABLE_EN },
+};
+
 static int ar0830_configure_pll(struct ar0830 *sensor)
 {
 	int ret = 0;
@@ -715,15 +778,18 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	cci_write(sensor->regmap, CCS_R_X_OUTPUT_SIZE, compose->width, &ret);
 	cci_write(sensor->regmap, CCS_R_Y_OUTPUT_SIZE, compose->height, &ret);
 
+	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
+
+	cci_multi_reg_write(sensor->regmap, ar0830_gain_table,
+			    ARRAY_SIZE(ar0830_gain_table), &ret);
+
 	/*
 	 * Ensure the gain always gets updated on the next frame, independently
 	 * of the integration time.
 	 */
 	cci_write(sensor->regmap, AR0830_ADDR_CTRL,
 		  AR0830_GAIN_UPDATE_NEXT_FRAME, &ret);
-
-	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
-	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
 
 	if (ret)
 		goto error;
