@@ -160,33 +160,6 @@
 #define AR0830_OTPM_DATA					CCI_REG16(0x5000)
 #define AR0830_OTPM_DATA_LEN					512U
 
-
-
-#define AR0144_SMIA_TEST					CCI_REG16(0x3064)
-#define		AR0144_EMBEDDED_DATA					BIT(8)
-#define		AR0144_STATS_EN						BIT(7)
-#define AR0144_SEQ_DATA_PORT					CCI_REG16(0x3086)
-#define AR0144_SEQ_CTRL_PORT					CCI_REG16(0x3088)
-#define		AR0144_SEQUENCER_STOPPED				BIT(15)
-#define		AR0144_AUTO_INC_ON_READ					BIT(14)
-#define		AR0144_ACCESS_ADDRESS(n)				((n) & 0x3ff)
-#define AR0144_X_EVEN_INC					CCI_REG16(0x30a0)
-#define AR0144_X_ODD_INC					CCI_REG16(0x30a2)
-#define		AR0144_X_ODD_INC_SKIP(n)				(((n) << 1) - 1)
-#define AR0144_Y_EVEN_INC					CCI_REG16(0x30a4)
-#define AR0144_Y_ODD_INC					CCI_REG16(0x30a6)
-#define		AR0144_Y_ODD_INC_SKIP(n)				(((n) << 1) - 1)
-#define AR0144_DIGITAL_TEST					CCI_REG16(0x30b0)
-#define		AR0144_PLL_COMPLETE_BYPASS				BIT(14)
-#define		AR0144_PIXCLK_ON					BIT(8)
-#define		AR0144_MONO_CHROME_OPERATION				BIT(7)
-#define AR0144_SERIAL_FORMAT					CCI_REG16(0x31ae)
-#define		AR0144_NUM_LANES(n)					(n)
-#define		AR0144_NUM_LANES_MASK					GENMASK(1, 0)
-#define AR0144_MIPI_CNTRL					CCI_REG16(0x3354)
-#define		AR0144_CHAN_NUM(n)					((n) << 6)
-#define		AR0144_DATA_TYPE_XMIT(n)				((n) << 0)
-
 /*
  * The pixel array contains 3856x2176 optically transparent pixels, including 8
  * border pixels on each side.
