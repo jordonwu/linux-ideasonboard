@@ -72,12 +72,25 @@
 #define AR0830_TEST_PATTERN_MODE_MARCHING_1S			BIT(8)
 
 /* Manufacturer-specific registers */
+#define AR0830_READ_MODE					CCI_REG16(0x3040)
+#define AR0830_READ_MODE_ZERO_LSBS				BIT(10)
+#define AR0830_READ_MODE_EIS_MODE				BIT(9)
+#define AR0830_READ_MODE_DELAY_T2_SHUTTER(n)			((n) << 4)
+#define AR0830_READ_MODE_TWO_EXPOSURE				BIT(2)
+#define AR0830_READ_MODE_HDR_TYPE_LINE_INTERLEAVED		(0 << 0)
+#define AR0830_READ_MODE_HDR_TYPE_DUAL_GAIN			(1 << 0)
+#define AR0830_T1_TO_T2_DIST_CTRL				CCI_REG16(0x3042)
+#define AR0830_T1_TO_T2_FIXED_DIST				BIT(15)
+#define AR0830_T1_TO_T2_DIST(n)					((n) << 0)
+
 #define AR0830_GAIN_TABLE_CTRL					CCI_REG16(0x3060)
 #define AR0830_GAIN_TABLE_ZONE_REGISTER_UPDATE(n)		((n) << 8)
 #define AR0830_GAIN_TABLE_SEL_ZT2				BIT(2)
 #define AR0830_GAIN_TABLE_SEL_GT2				BIT(1)
 #define AR0830_GAIN_TABLE_EN					BIT(0)
 #define AR0830_GAIN_CODE					CCI_REG16(0x3062)
+#define AR0830_SHORT_GLOBAL_GAIN_CODE(n)			((n) << 8)
+#define AR0830_GLOBAL_GAIN_CODE(n)				((n) << 0)
 
 #define AR0830_ADDR_CTRL					CCI_REG16(0x328e)
 #define AR0830_NO_BAD_FRAME_BY_FLL_CHANGE			BIT(3)
@@ -112,6 +125,9 @@
 #define AR0830_OTPM_RECORD_TYPE_USER(n)				0x50
 #define AR0830_OTPM_RECORD_LENGTH(n)				((n) << 0)
 #define AR0830_OTPM_READ					CCI_REG16(0x334a)
+
+#define AR0830_DIGITAL_GAIN_CTRL				CCI_REG16(0x36c0)
+#define AR0830_DGAIN_DITHER_EN					BIT(0)
 
 #define AR0830_PIX_DEF_CORR					CCI_REG16(0x3980)
 #define AR0830_PDC_1D_DDC_EN					BIT(1)
@@ -148,12 +164,28 @@
 #define AR0830_MIPI_T_INIT(n)					((n) << 0)
 #define AR0830_MIPI_TIMING_5					CCI_REG16(0x3f0c)
 #define AR0830_MIPI_T_BGAP(n)					((n) << 0)
+#define AR0830_MIPI_JPEG_PN9_DATA_TYPE				CCI_REG16(0x3f18)
+#define AR0830_MIPI_BIG_ENDIAN					BIT(15)
+#define AR0830_MIPI_VCI_MODE					BIT(14)
+#define AR0830_MIPI_DATA_TYPE_P9(n)				((n) << 8)
+#define AR0830_MIPI_VIRTUAL_CHANNEL_PRG(n)			((n) << 6)
+#define AR0830_MIPI_DATA_TYPE_JPEG8(n)				((n) << 0)
+#define AR0830_MIPI_DATA_TYPE_INTERLEAVE			CCI_REG16(0x3f1a)
+#define AR0830_MIPI_DATA_TYPE_DUMMY(n)				((n) << 8)
+#define AR0830_MIPI_DATA_TYPE_XMIT(n)				(n)
+
 #define AR0830_MIPI_INIT_CALIBRATION_TSKEWCAL			CCI_REG16(0x3f1c)
 #define AR0830_MIPI_PHY_TRIM_LSB				CCI_REG16(0x3f1e)
 #define AR0830_MIPI_PHY_TRIM_MSB				CCI_REG16(0x3f20)
 
 #define AR0830_OTPM_REGULATOR_CTRL				CCI_REG16(0x3f7c)
 #define AR0830_OTPM_REGULATOR_CTRL_OFF				BIT(0)
+
+#define AR0830_MIPI_EXTRA_CONFIG				CCI_REG16(0x3f7e)
+#define AR0830_MIPI_PADDING_DATA(n)				((n) << 6)
+#define AR0830_MIPI_PADDING_MANUAL				BIT(4)
+#define AR0830_MIPI_PADDING_DISABLE				BIT(3)
+#define AR0830_MIPI_VCI_OPTION(n)				((n) << 0)
 
 #define AR0830_DYNAMIC_SEQUENCER_DATA				CCI_REG16(0x4000)
 
@@ -300,6 +332,8 @@ struct ar0830 {
 		struct v4l2_ctrl *hflip;
 		struct v4l2_ctrl *vflip;
 	};
+
+	bool hdr;
 };
 
 static inline struct ar0830 *to_ar0830(struct v4l2_subdev *sd)
@@ -421,10 +455,50 @@ static const u16 ar0830_sequencer_10bit_900mhz[] = {
 	0xe0e0, 0xe0e0, 0xe0e0,
 };
 
+static const struct cci_reg_sequence ar0830_sequencer_hdr[] = {
+	{ CCI_REG16(0x41e6), 0x0c36 },
+	{ CCI_REG16(0x41f6), 0x0c36 },
+	{ CCI_REG16(0x4206), 0x0c36 },
+	{ CCI_REG16(0x4216), 0x0c36 },
+	{ CCI_REG16(0x421a), 0xf001 },
+	{ CCI_REG16(0x421c), 0x020d },
+	{ CCI_REG16(0x421e), 0xf000 },
+	{ CCI_REG16(0x4220), 0x1300 },
+	{ CCI_REG16(0x4222), 0xf000 },
+	{ CCI_REG16(0x4224), 0x9ff0 },
+	{ CCI_REG16(0x4226), 0x05b7 },
+	{ CCI_REG16(0x4228), 0xe0e0 },
+};
+
 static const struct cci_reg_sequence ar0830_analog_setup[] = {
 	{ CCI_REG16(0x44c6), 0x54e2 },
 	{ CCI_REG16(0x44c4), 0x0fd3 },
 	{ CCI_REG16(0x44ba), 0x3349 },
+};
+
+static const struct cci_reg_sequence ar0830_analog_setup_hdr[] = {
+	{ CCI_REG16(0x44bc), 0xaaaa },
+	{ CCI_REG16(0x44be), 0x86f0 },
+	{ CCI_REG16(0x44c0), 0x0087 },
+	{ CCI_REG16(0x44c6), 0x54e3 },
+	{ CCI_REG16(0x44c8), 0x2a41 },
+	{ CCI_REG16(0x44cc), 0x8888 },
+	{ CCI_REG16(0x44ca), 0x8a0e },
+	{ CCI_REG16(0x44ce), 0x8b64 },
+	{ CCI_REG16(0x44d0), 0x175d },
+	{ CCI_REG16(0x44d2), 0x098b },
+	{ CCI_REG16(0x44d6), 0xb206 },
+	{ CCI_REG16(0x44d8), 0xaaf6 },
+	{ CCI_REG16(0x44da), 0xc001 },
+	{ CCI_REG16(0x340e), 0xa18b },
+	{ CCI_REG16(0x44de), 0x1ab5 },
+	{ CCI_REG16(0x44e0), 0x3035 },
+	{ CCI_REG16(0x44e2), 0x3021 },
+	{ CCI_REG16(0x44be), 0x86f0 },
+	{ CCI_REG16(0x32a4), 0x0000 },
+	{ AR0830_DIGITAL_GAIN_CTRL, AR0830_DGAIN_DITHER_EN },
+	{ CCI_REG16(0x44ba), 0x3349 },
+	{ CCI_REG16(0x44c4), 0x0fd3 },
 };
 
 static const struct cci_reg_sequence ar0830_pdc_config_rgb[] = {
@@ -481,7 +555,7 @@ static const struct cci_reg_sequence ar0830_gain_table[] = {
 	{ CCI_REG16(0x551c), 0x002f },
 	{ CCI_REG16(0x551e), 0x0030 },
 	/* Coarse Table1 */
-	{ CCI_REG16(0x5400), 0x100 },
+	{ CCI_REG16(0x5400), 0x0100 },
 	{ CCI_REG16(0x5402), 0x2106 },
 	{ CCI_REG16(0x5404), 0x1103 },
 	{ CCI_REG16(0x5406), 0x3103 },
@@ -517,6 +591,66 @@ static const struct cci_reg_sequence ar0830_gain_table[] = {
 	{ CCI_REG16(0x549e), 0x54e3 },
 
 	{ AR0830_GAIN_TABLE_CTRL, AR0830_GAIN_TABLE_ZONE_REGISTER_UPDATE(255) |
+				  AR0830_GAIN_TABLE_EN },
+};
+
+static const struct cci_reg_sequence ar0830_gain_table_hdr[] = {
+	/* Analog gain LUT */
+	{ CCI_REG16(0x5500), 0x0000 },
+	{ CCI_REG16(0x5502), 0x0001 },
+	{ CCI_REG16(0x5504), 0x0006 },
+	{ CCI_REG16(0x5506), 0x0008 },
+	{ CCI_REG16(0x5508), 0x000f },
+	{ CCI_REG16(0x550a), 0x0010 },
+	{ CCI_REG16(0x550c), 0x0011 },
+	{ CCI_REG16(0x550e), 0x0012 },
+	{ CCI_REG16(0x5510), 0x0016 },
+	{ CCI_REG16(0x5512), 0x0018 },
+	{ CCI_REG16(0x5514), 0x0021 },
+	{ CCI_REG16(0x5516), 0x0023 },
+	{ CCI_REG16(0x5518), 0x0026 },
+	{ CCI_REG16(0x551a), 0x0028 },
+	{ CCI_REG16(0x551c), 0x002f },
+	{ CCI_REG16(0x551e), 0x0030 },
+	/* Coarse Table1 */
+	{ CCI_REG16(0x5430), 0x0100 },
+	{ CCI_REG16(0x5432), 0x2106 },
+	{ CCI_REG16(0x5434), 0x1103 },
+	{ CCI_REG16(0x5436), 0x3103 },
+	{ CCI_REG16(0x5438), 0x6103 },
+	{ CCI_REG16(0x543a), 0x9103 },
+	{ CCI_REG16(0x543c), 0xa103 },
+	{ CCI_REG16(0x543e), 0xd103 },
+	{ CCI_REG16(0x5440), 0xf110 },
+	{ CCI_REG16(0x5442), 0xf139 },
+	{ CCI_REG16(0x5444), 0xf1bb },
+	{ CCI_REG16(0x5446), 0xf271 },
+	{ CCI_REG16(0x5448), 0xf374 },
+	{ CCI_REG16(0x544a), 0xf4e0 },
+	{ CCI_REG16(0x544c), 0xf6e3 },
+	{ CCI_REG16(0x544e), 0xf9bb },
+	{ CCI_REG16(0x5450), 0xfdbf },
+	{ CCI_REG16(0x5452), 0xfdbf },
+	{ CCI_REG16(0x5454), 0xfffa },
+	{ CCI_REG16(0x5456), 0x5557 },
+	{ CCI_REG16(0x5458), 0x0005 },
+	/* Zone Table1 */
+	{ CCI_REG16(0x545a), 0xa550 },
+	{ CCI_REG16(0x545c), 0xaaaa },
+	{ CCI_REG16(0x545e), 0x000a },
+
+	{ CCI_REG16(0x54a0), 0x2269 },
+	{ CCI_REG16(0x54a2), 0x098b },
+	{ CCI_REG16(0x54a4), 0x098b },
+	{ CCI_REG16(0x54a6), 0x098b },
+	{ CCI_REG16(0x54d8), 0x2263 },
+	{ CCI_REG16(0x54da), 0x54e3 },
+	{ CCI_REG16(0x54dc), 0x54e3 },
+	{ CCI_REG16(0x54de), 0x54e3 },
+
+	{ AR0830_GAIN_TABLE_CTRL, AR0830_GAIN_TABLE_ZONE_REGISTER_UPDATE(0) |
+				  AR0830_GAIN_TABLE_SEL_ZT2 |
+				  AR0830_GAIN_TABLE_SEL_GT2 |
 				  AR0830_GAIN_TABLE_EN },
 };
 
@@ -679,6 +813,135 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	return ret;
 }
 
+static int ar0830_set_hdr(struct ar0830 *sensor, bool enable)
+{
+	/*
+	 * The AR0830 supports line-interleaved HDR with two exposures (DOL) or
+	 * two gains (DCG). For DOL, the following features are supportes:
+	 *
+	 * - Combined or separate analog and digital gains
+	 * - Exposures ratio or direct control of short exposure
+	 * - Optional padding rows (with configurable DT, defaults to NULL)
+	 * - Configurable VCs and DTs
+	 *
+	 * For now, hardcode the HDR parameters.
+	 *
+	 * The following registers are related to HDR:
+	 *
+	 * 0x0202 CCS_R_COARSE_INTEGRATION_TIME
+	 * 0x0220 CCS_R_HDR_MODE
+	 * 0x0222 CCS_R_EXPOSURE_RATIO
+	 * 0x0224 CCS_R_DIRECT_SHORT_INTEGRATION_TIME
+	 *
+	 * 0x3040 AR0830_READ_MODE
+	 *	  - [7:4] DELAY_T2_SHUTTER
+	 *	  - [3:2] NUM_EXPOSURE
+	 *	  - [1:0] HDR_TYPE
+	 * 0x3042 AR0830_T1_TO_T2_DIST_CTRL
+	 *	  - [15] ENABLE_FIXED_DIST
+	 *	  - [14:0] T1_TO_T2_DIST
+	 * 0x3062 AR0830_GLOBAL_GAIN_CODE
+	 *	  - [15:8] SHORT_GLOBAL_GAIN_CODE
+	 *	  - [7:0] GLOBAL_GAIN_CODE
+	 * 0x3f18 AR0830_MIPI_JPEG_PN9_DATA_TYPE
+	 *	  - [14] MIPI_VCI_MODE
+	 *	  - [7:6] MIPI_VIRTUAL_CHAN_PRG
+	 * 0x3f1a AR0830_MIPI_DATA_TYPE_INTERLEAVE
+	 *	  - [13:8] MIPI_DATA_TYPE_DUMMY
+	 *	  - [5:0] MIPI_DATA_TYPE_XMIT
+	 * 0x3f7e AR0830_MIPI_EXTRA_CONFIG
+	 *	  - [15:6] MIPI_PADDING_DATA
+	 *	  - [4] MIPI_PADDING_MANUAL
+	 *	  - [3] MIPI_PADDING
+	 *	  - [1:0] MIPI_VCI_OPTION
+	 *
+	 * Additionally, the following registers are mentioned but not
+	 * documented.
+	 *
+	 * 0x3098 Mentioned in AND90140/D ("AR0830 Developer Guide") rev. 3 to
+	 *	  enable VC. Programmed in DevWare .ini files, not mentioned in
+	 *	  rev. 15 or in Register Reference.
+	 * 0x3c74 Mentioned in AND90140/D ("AR0830 Developer Guide") rev. 15 to
+	 *	  enable padding rows. Not programmed in DevWare .ini files, not
+	 *	  mentioned in AND90140/D rev. 3 or in Register Reference.
+	 *
+	 * TODO: Check how to handle the frame length (CCS_R_FRAME_LENGTH_LINES).
+	 * The value needs to be big enough to accommodate the two exposures or
+	 * two gains. It seems to be extended automatically by the sensor.
+	 */
+
+	int ret = 0;
+
+	if (!enable) {
+		cci_write(sensor->regmap, CCS_R_HDR_MODE, 0, &ret);
+		cci_write(sensor->regmap, AR0830_READ_MODE, 0, &ret);
+
+		return ret;
+	}
+
+#if 0
+	/*
+	 * The DevWare .ini file sets those registers. Some of them are probably
+	 * not needed, as the analog gain exponential model registers are not
+	 * documented as implemented.
+	 */
+	cci_write(sensor->regmap, CCS_R_ANALOG_LINEAR_GAIN_GLOBAL, 1 << 8, &ret);
+	cci_write(sensor->regmap, CCS_R_ANALOG_EXPONENTIAL_GAIN_GLOBAL, 0, &ret);
+	cci_write(sensor->regmap, CCS_R_SHORT_ANALOG_LINEAR_GAIN_GLOBAL, 1 << 8, &ret);
+	cci_write(sensor->regmap, CCS_R_SHORT_ANALOG_EXPONENTIAL_GAIN_GLOBAL, 0, &ret);
+	cci_write(sensor->regmap, CCS_R_DIGITAL_GAIN_GLOBAL, 1 << 8, &ret);
+	cci_write(sensor->regmap, CCS_R_ANALOG_GAIN_CODE_GLOBAL, 0, &ret);
+#endif
+
+	/*
+	 * Enable line-interleaved HDR with two exposures, using separate analog
+	 * and digital gains and direct control over the short exposure.
+	 */
+	cci_write(sensor->regmap, CCS_R_HDR_MODE,
+		  CCS_HDR_MODE_SEPARATE_DIGITAL_GAIN |
+		  CCS_HDR_MODE_EXPOSURE_CTRL_DIRECT | CCS_HDR_MODE_TIMING_MODE |
+		  CCS_HDR_MODE_SEPARATE_ANALOG_GAIN | CCS_HDR_MODE_ENABLED,
+		  &ret);
+	cci_write(sensor->regmap, AR0830_READ_MODE,
+		  AR0830_READ_MODE_DELAY_T2_SHUTTER(3) |
+		  AR0830_READ_MODE_TWO_EXPOSURE, &ret);
+
+	/* 
+	 * Disable padding rows. The purpose of the VCI_OPTIONS field is
+	 * unknown.
+	 */
+	cci_write(sensor->regmap, AR0830_MIPI_EXTRA_CONFIG,
+		  AR0830_MIPI_PADDING_DISABLE | AR0830_MIPI_VCI_OPTION(2),
+		  &ret);
+
+	/* Enable virtual channel mode, use VC1 to transmit the T2 lines. */
+	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE,
+		  AR0830_MIPI_VCI_MODE |
+		  AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10) |
+		  AR0830_MIPI_VIRTUAL_CHANNEL_PRG(0) |
+		  AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0)),
+		  &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3098), 1 , &ret);
+
+	/* TODO: Set according to format ? */
+	cci_write(sensor->regmap, AR0830_MIPI_DATA_TYPE_INTERLEAVE,
+		  AR0830_MIPI_DATA_TYPE_DUMMY(MIPI_CSI2_DT_NULL) |
+		  AR0830_MIPI_DATA_TYPE_XMIT(MIPI_CSI2_DT_RAW10), &ret);
+
+#if 0
+	/*
+	 * Set by the DevWare .ini file. Should be configured by userspace
+	 * through HDR controls.
+	 */
+	cci_write(sensor->regmap, CCS_R_COARSE_INTEGRATION_TIME, 768, &ret);
+	cci_write(sensor->regmap, CCS_R_DIRECT_SHORT_INTEGRATION_TIME, 100,
+		  &ret);
+	cci_write(sensor->regmap, CCS_R_EXPOSURE_RATIO, 10, &ret);
+#endif
+
+	return ret;
+}
+
 static int ar0830_start_streaming(struct ar0830 *sensor,
 				  const struct v4l2_subdev_state *state)
 {
@@ -715,8 +978,12 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	if (ret)
 		goto error;
 
-	cci_multi_reg_write(sensor->regmap, ar0830_analog_setup,
-			    ARRAY_SIZE(ar0830_analog_setup), &ret);
+	if (sensor->hdr)
+		cci_multi_reg_write(sensor->regmap, ar0830_analog_setup_hdr,
+				    ARRAY_SIZE(ar0830_analog_setup_hdr), &ret);
+	else
+		cci_multi_reg_write(sensor->regmap, ar0830_analog_setup,
+				    ARRAY_SIZE(ar0830_analog_setup), &ret);
 
 	cci_read(sensor->regmap, AR0830_REVISION_NUMBER, &revision, &ret);
 	if (ret)
@@ -799,8 +1066,12 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
 	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
 
-	cci_multi_reg_write(sensor->regmap, ar0830_gain_table,
-			    ARRAY_SIZE(ar0830_gain_table), &ret);
+	if (sensor->hdr)
+		cci_multi_reg_write(sensor->regmap, ar0830_gain_table_hdr,
+				    ARRAY_SIZE(ar0830_gain_table_hdr), &ret);
+	else
+		cci_multi_reg_write(sensor->regmap, ar0830_gain_table,
+				    ARRAY_SIZE(ar0830_gain_table), &ret);
 
 	/*
 	 * Ensure the gain always gets updated on the next frame, independently
@@ -812,7 +1083,19 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	if (ret)
 		goto error;
 
+	ret = ar0830_set_hdr(sensor, sensor->hdr);
+	if (ret)
+		goto error;
+
 	ret = __v4l2_ctrl_handler_setup(&sensor->ctrls);
+
+	/*
+	 * Update the sequencer timings in line-interleaved HDR with increased
+	 * shutter period.
+	 */
+	if (sensor->hdr)
+		cci_multi_reg_write(sensor->regmap, ar0830_sequencer_hdr,
+				    ARRAY_SIZE(ar0830_sequencer_hdr), &ret);
 
 	/* We're all set, start streaming. */
 	cci_write(sensor->regmap, CCS_R_MODE_SELECT, CCS_MODE_SELECT_STREAMING,
@@ -994,6 +1277,11 @@ static int ar0830_pll_update(struct ar0830 *sensor,
  * V4L2 controls
  */
 
+static const char * const ar0830_hdr_mode_menu[] = {
+	"HDR Disabled",
+	"HDR Enabled",
+};
+
 static const char * const ar0830_test_pattern_menu[] = {
 	"Disabled",
 	"Solid Colour",
@@ -1110,6 +1398,10 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		ret = ar0830_pll_update(sensor, info);
 		break;
 
+	case V4L2_CID_HDR_SENSOR_MODE:
+		sensor->hdr = ctrl->val;
+		break;
+
 	default:
 		break;
 	}
@@ -1128,7 +1420,9 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_ANALOGUE_GAIN:
 	case V4L2_CID_DIGITAL_GAIN:
 		cci_write(sensor->regmap, AR0830_GAIN_CODE,
-			  (sensor->again->val << 3) | sensor->dgain->val, &ret);
+			  AR0830_GLOBAL_GAIN_CODE((sensor->again->val << 3) |
+						  sensor->dgain->val),
+			  &ret);
 		break;
 
 	case V4L2_CID_EXPOSURE:
@@ -1186,6 +1480,7 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 	}
 
 	case V4L2_CID_LINK_FREQ:
+	case V4L2_CID_HDR_SENSOR_MODE:
 		break;
 
 	default:
@@ -1219,7 +1514,7 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	if (ret < 0)
 		return ret;
 
-	v4l2_ctrl_handler_init(&sensor->ctrls, 16);
+	v4l2_ctrl_handler_init(&sensor->ctrls, 17);
 
 	v4l2_ctrl_new_fwnode_properties(&sensor->ctrls, &ar0830_ctrl_ops,
 					&props);
@@ -1276,6 +1571,11 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 					  V4L2_CID_HFLIP, 0, 1, 1, 0);
 	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
+
+	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
+				     V4L2_CID_HDR_SENSOR_MODE,
+				     ARRAY_SIZE(ar0830_hdr_mode_menu) - 1, 0, 0,
+				     ar0830_hdr_mode_menu);
 
 	if (sensor->ctrls.error) {
 		ret = sensor->ctrls.error;
