@@ -1562,6 +1562,7 @@ static int ar0830_get_mbus_config(struct v4l2_subdev *sd, unsigned int pad,
 	struct ar0830 *sensor = to_ar0830(sd);
 
 	cfg->type = sensor->bus_cfg.bus_type;
+	cfg->link_freq = sensor->pll.link_freq;
 	cfg->bus.mipi_csi2 = sensor->bus_cfg.bus.mipi_csi2;
 
 	return 0;
