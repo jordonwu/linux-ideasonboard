@@ -553,6 +553,8 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	unsigned int bgap;
 	int ret = 0;
 
+	cci_write(sensor->regmap, CCS_R_CSI_LANE_MODE, num_lanes - 1, &ret);
+
 	cci_write(sensor->regmap, AR0830_FRAME_PREAMBLE, 111, &ret);
 	cci_write(sensor->regmap, AR0830_LINE_PREAMBLE, 52, &ret);
 
