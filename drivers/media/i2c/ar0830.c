@@ -193,6 +193,8 @@
 #define AR0830_MIN_VBLANK			14U
 #define AR0830_DEF_VBLANK			56U
 
+#define AR0830_FRAME_LENGTH_OVERHEAD		320
+
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
 	AR0830_PAD_IMAGE,
@@ -1036,7 +1038,7 @@ static int ar0830_update_exposure(struct ar0830 *sensor,
 	unsigned int max;
 
 	/* The coarse integration time is limited to FRAME_LENGTH_LINES. */
-	max = crop->height + sensor->vblank->val;
+	max = crop->height + sensor->vblank->val - AR0830_FRAME_LENGTH_OVERHEAD;
 	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
 }
 
@@ -1056,7 +1058,7 @@ static void ar0830_update_blanking(struct ar0830 *sensor,
 	 * blanking.
 	 */
 	max = AR0830_MAX_LINE_LENGTH_PCK - crop->width;
-	__v4l2_ctrl_modify_range(sensor->hblank, AR0830_MIN_HBLANK, max, 4,
+	__v4l2_ctrl_modify_range(sensor->hblank, AR0830_DEF_HBLANK, max, 4,
 				 AR0830_DEF_HBLANK);
 
 	/*
