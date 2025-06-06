@@ -236,6 +236,7 @@ enum ar0830_pad_ids {
 
 enum ar0830_stream_ids {
 	AR0830_STREAM_IMAGE,
+	AR0830_STREAM_HDR,
 	AR0830_STREAM_EDATA,
 };
 
@@ -803,6 +804,15 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	return ret;
 }
 
+static enum ar0830_hdr_mode ar0830_hdr_mode(struct ar0830 *sensor,
+					    const struct v4l2_subdev_state *state)
+{
+	if (state->routing.routes[1].flags & V4L2_SUBDEV_ROUTE_FL_ACTIVE)
+		return sensor->hdr_mode->val + 1;
+	else
+		return AR0830_HDR_MODE_DISABLED;
+}
+
 static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 {
 	/*
@@ -941,7 +951,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	const struct ar0830_format_info *info;
 	const struct v4l2_rect *crop;
 	const struct v4l2_rect *compose;
-	u32 hdr_mode = sensor->hdr_mode->val;
+	u32 hdr_mode = ar0830_hdr_mode(sensor, state);
 	unsigned int bin_x, bin_y;
 	unsigned int i;
 	u64 revision;
@@ -1271,7 +1281,6 @@ static int ar0830_pll_update(struct ar0830 *sensor,
  */
 
 static const char * const ar0830_hdr_mode_menu[] = {
-	"HDR Disabled",
 	"HDR DOL 1VC",
 	"HDR DOL 2VC",
 };
@@ -1618,8 +1627,8 @@ static int ar0830_enum_mbus_code(struct v4l2_subdev *sd,
 
 	/*
 	 * On the source pad, the sensor supports multiple image raw formats
-	 * with different bit depths. The embedded data format bit depth
-	 * follows the image stream.
+	 * with different bit depths. The HDR stream and the embedded data
+	 * format bit depth follows the image stream.
 	 */
 	if (code->stream == AR0830_STREAM_IMAGE) {
 		unsigned int index = 0;
@@ -1647,7 +1656,7 @@ static int ar0830_enum_mbus_code(struct v4l2_subdev *sd,
 			return -EINVAL;
 
 		fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-						   AR0830_STREAM_EDATA);
+						   code->stream);
 		code->code = fmt->code;
 	}
 
@@ -1718,7 +1727,15 @@ static int ar0830_set_fmt(struct v4l2_subdev *sd,
 
 	format->format = *fmt;
 
-	/* Update the format on the source side of the embedded data stream. */
+	/*
+	 * Update the format on the source side of the HDR stream (if present)
+	 * and embedded data stream.
+	 */
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					   AR0830_STREAM_HDR);
+	if (fmt)
+		fmt->code = info->mbus;
+
 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
 					   AR0830_STREAM_EDATA);
 	fmt->code = info->edata;
@@ -1869,6 +1886,13 @@ static int ar0830_set_selection(struct v4l2_subdev *sd,
 	fmt->width = compose->width;
 	fmt->height = compose->height;
 
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					   AR0830_STREAM_HDR);
+	if (fmt) {
+		fmt->width = compose->width;
+		fmt->height = compose->height;
+	}
+
 	/* Update the embedded data stream width. */
 	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
 	fmt->width = compose->width;
@@ -1884,8 +1908,10 @@ static int ar0830_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
 				 struct v4l2_mbus_frame_desc *fd)
 {
 	struct ar0830 *sensor = to_ar0830(sd);
+	struct v4l2_mbus_frame_desc_entry *entry = fd->entry;
 	const struct ar0830_format_info *info;
 	struct v4l2_subdev_state *state;
+	u32 hdr_mode;
 	u32 img_code;
 	u32 ed_code;
 
@@ -1893,26 +1919,41 @@ static int ar0830_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
 		return -EINVAL;
 
 	state = v4l2_subdev_lock_and_get_active_state(sd);
+
 	img_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
 						AR0830_STREAM_IMAGE)->code;
 	ed_code = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
 					       AR0830_STREAM_EDATA)->code;
+	hdr_mode = ar0830_hdr_mode(sensor, state);
+
 	v4l2_subdev_unlock_state(state);
 
 	info = ar0830_format_info(sensor, img_code, true);
 
 	fd->type = V4L2_MBUS_FRAME_DESC_TYPE_CSI2;
-	fd->num_entries = 2;
 
-	fd->entry[0].pixelcode = img_code;
-	fd->entry[0].stream = AR0830_STREAM_IMAGE;
-	fd->entry[0].bus.csi2.vc = 0;
-	fd->entry[0].bus.csi2.dt = info->dt;
+	entry->pixelcode = img_code;
+	entry->stream = AR0830_STREAM_IMAGE;
+	entry->bus.csi2.vc = 0;
+	entry->bus.csi2.dt = info->dt;
+	entry++;
 
-	fd->entry[1].pixelcode = ed_code;
-	fd->entry[1].stream = AR0830_STREAM_EDATA;
-	fd->entry[1].bus.csi2.vc = 0;
-	fd->entry[1].bus.csi2.dt = MIPI_CSI2_DT_EMBEDDED_8B;
+	if (hdr_mode != AR0830_HDR_MODE_DISABLED) {
+		entry->pixelcode = img_code;
+		entry->stream = AR0830_STREAM_HDR;
+		entry->bus.csi2.vc = hdr_mode == AR0830_HDR_MODE_DOL_2VC
+				   ? 1 : 0;
+		entry->bus.csi2.dt = info->dt;
+		entry++;
+	}
+
+	entry->pixelcode = ed_code;
+	entry->stream = AR0830_STREAM_EDATA;
+	entry->bus.csi2.vc = 0;
+	entry->bus.csi2.dt = MIPI_CSI2_DT_EMBEDDED_8B;
+	entry++;
+
+	fd->num_entries = entry - fd->entry;
 
 	/*
 	 * TODO: Support embedded stats (2 lines at the bottom of the image,
@@ -1931,6 +1972,148 @@ static int ar0830_get_mbus_config(struct v4l2_subdev *sd, unsigned int pad,
 	cfg->bus.mipi_csi2 = sensor->bus_cfg.bus.mipi_csi2;
 
 	return 0;
+}
+
+static int __ar0830_set_routing(struct v4l2_subdev *sd,
+				struct v4l2_subdev_state *state,
+				struct v4l2_subdev_krouting *user_routing)
+{
+	struct v4l2_subdev_route routes[] = {
+		{
+			.sink_pad = AR0830_PAD_IMAGE,
+			.sink_stream = 0,
+			.source_pad = AR0830_PAD_SOURCE,
+			.source_stream = AR0830_STREAM_IMAGE,
+			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
+				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+		}, {
+			.sink_pad = AR0830_PAD_IMAGE,
+			.sink_stream = 1,
+			.source_pad = AR0830_PAD_SOURCE,
+			.source_stream = AR0830_STREAM_HDR,
+			.flags = 0,
+		}, {
+			.sink_pad = AR0830_PAD_EDATA,
+			.sink_stream = 0,
+			.source_pad = AR0830_PAD_SOURCE,
+			.source_stream = AR0830_STREAM_EDATA,
+			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
+				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+		},
+	};
+	struct v4l2_subdev_krouting routing = {
+		.len_routes = ARRAY_SIZE(routes),
+		.num_routes = ARRAY_SIZE(routes),
+		.routes = routes,
+	};
+	struct ar0830 *sensor = to_ar0830(sd);
+	const struct ar0830_format_info *info;
+	struct v4l2_subdev_route *route;
+	struct v4l2_mbus_framefmt *hdr_fmt;
+	struct v4l2_mbus_framefmt *fmt;
+	struct v4l2_rect *crop;
+	struct v4l2_rect *compose;
+	int ret;
+
+	/*
+	 * The only configurable routing parameter is the ACTIVE flag of the HDR
+	 * route.
+	 */
+	for_each_active_route(user_routing, route) {
+		if (route->sink_pad == AR0830_PAD_IMAGE &&
+		    route->sink_stream == 1) {
+			routes[1].flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE;
+			break;
+		}
+	}
+
+	ret = v4l2_subdev_set_routing(sd, state, &routing);
+	if (ret)
+		return ret;
+
+	user_routing->num_routes = routing.num_routes;
+	memcpy(user_routing->routes, routing.routes,
+	       min(user_routing->len_routes, user_routing->num_routes) *
+	       sizeof(*route));
+
+	/* Image pad. */
+	info = &ar0830_formats[0];
+
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE, 0);
+	fmt->width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
+	fmt->height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
+	fmt->code = info->mbus;
+	fmt->field = V4L2_FIELD_NONE;
+	fmt->colorspace = V4L2_COLORSPACE_RAW;
+	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
+	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
+
+	hdr_fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE, 1);
+	if (hdr_fmt)
+		*hdr_fmt = *fmt;
+
+	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+	crop->left = (AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
+		      AR0830_OUTPUT_DEF_WIDTH) / 2;
+	crop->top = (AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
+		     AR0830_OUTPUT_DEF_HEIGHT) / 2;
+	crop->width = AR0830_OUTPUT_DEF_WIDTH;
+	crop->height = AR0830_OUTPUT_DEF_HEIGHT;
+
+	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
+	compose->left = 0;
+	compose->top = 0;
+	compose->width = AR0830_OUTPUT_DEF_WIDTH;
+	compose->height = AR0830_OUTPUT_DEF_HEIGHT;
+
+	/* Embedded data pad. */
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
+	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
+	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
+	fmt->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
+	fmt->field = V4L2_FIELD_NONE;
+
+	/* Source pad, image stream. */
+	info = ar0830_format_info(sensor, 0, true);
+
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					   AR0830_STREAM_IMAGE);
+	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
+	fmt->height = AR0830_OUTPUT_DEF_HEIGHT;
+	fmt->code = info->mbus;
+	fmt->field = V4L2_FIELD_NONE;
+	fmt->colorspace = V4L2_COLORSPACE_RAW;
+	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
+	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
+
+	/* Source pad, HDR stream. */
+	hdr_fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					       AR0830_STREAM_HDR);
+	if (hdr_fmt)
+		*hdr_fmt = *fmt;
+
+	/* Source pad, embedded data stream. */
+	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
+					   AR0830_STREAM_EDATA);
+	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
+	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
+	fmt->code = info->edata;
+	fmt->field = V4L2_FIELD_NONE;
+
+	return 0;
+}
+
+static int ar0830_set_routing(struct v4l2_subdev *sd,
+			      struct v4l2_subdev_state *state,
+			      enum v4l2_subdev_format_whence which,
+			      struct v4l2_subdev_krouting *routing)
+{
+	if (v4l2_subdev_is_streaming(sd) && which == V4L2_SUBDEV_FORMAT_ACTIVE)
+		return -EBUSY;
+
+	return __ar0830_set_routing(sd, state, routing);
 }
 
 static int ar0830_enable_streams(struct v4l2_subdev *sd,
@@ -1985,96 +2168,13 @@ static int ar0830_disable_streams(struct v4l2_subdev *sd,
 static int ar0830_entity_init_state(struct v4l2_subdev *sd,
 		struct v4l2_subdev_state *state)
 {
-	struct v4l2_subdev_route routes[] = {
-		{
-			.sink_pad = AR0830_PAD_IMAGE,
-			.sink_stream = 0,
-			.source_pad = AR0830_PAD_SOURCE,
-			.source_stream = AR0830_STREAM_IMAGE,
-			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
-				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
-		}, {
-			.sink_pad = AR0830_PAD_EDATA,
-			.sink_stream = 0,
-			.source_pad = AR0830_PAD_SOURCE,
-			.source_stream = AR0830_STREAM_EDATA,
-			.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE |
-				 V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
-		},
-	};
 	struct v4l2_subdev_krouting routing = {
-		.len_routes = ARRAY_SIZE(routes),
-		.num_routes = ARRAY_SIZE(routes),
-		.routes = routes,
+		.len_routes = 0,
+		.num_routes = 0,
+		.routes = NULL,
 	};
-	const struct ar0830_format_info *info;
-	struct ar0830 *sensor = to_ar0830(sd);
-	struct v4l2_mbus_framefmt *fmt;
-	struct v4l2_rect *crop;
-	struct v4l2_rect *compose;
-	int ret;
 
-	ret = v4l2_subdev_set_routing(sd, state, &routing);
-	if (ret)
-		return ret;
-
-	/* Image pad. */
-	info = &ar0830_formats[0];
-
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_IMAGE);
-	fmt->width = AR0830_PIXEL_ARRAY_ACTIVE_WIDTH;
-	fmt->height = AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT;
-	fmt->code = info->mbus;
-	fmt->field = V4L2_FIELD_NONE;
-	fmt->colorspace = V4L2_COLORSPACE_RAW;
-	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
-	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
-	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
-
-	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
-	crop->left = (AR0830_PIXEL_ARRAY_ACTIVE_WIDTH -
-		      AR0830_OUTPUT_DEF_WIDTH) / 2;
-	crop->top = (AR0830_PIXEL_ARRAY_ACTIVE_HEIGHT -
-		     AR0830_OUTPUT_DEF_HEIGHT) / 2;
-	crop->width = AR0830_OUTPUT_DEF_WIDTH;
-	crop->height = AR0830_OUTPUT_DEF_HEIGHT;
-
-	compose = v4l2_subdev_state_get_compose(state, AR0830_PAD_IMAGE);
-	compose->left = 0;
-	compose->top = 0;
-	compose->width = AR0830_OUTPUT_DEF_WIDTH;
-	compose->height = AR0830_OUTPUT_DEF_HEIGHT;
-
-	/* Embedded data pad. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_EDATA);
-	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
-	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
-	fmt->code = MEDIA_BUS_FMT_CCS_EMBEDDED;
-	fmt->field = V4L2_FIELD_NONE;
-
-	/* Source pad, image stream. */
-	info = ar0830_format_info(sensor, 0, true);
-
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_IMAGE);
-	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
-	fmt->height = AR0830_OUTPUT_DEF_HEIGHT;
-	fmt->code = info->mbus;
-	fmt->field = V4L2_FIELD_NONE;
-	fmt->colorspace = V4L2_COLORSPACE_RAW;
-	fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
-	fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
-	fmt->xfer_func = V4L2_XFER_FUNC_NONE;
-
-	/* Source pad, embedded data stream. */
-	fmt = v4l2_subdev_state_get_format(state, AR0830_PAD_SOURCE,
-					   AR0830_STREAM_EDATA);
-	fmt->width = AR0830_OUTPUT_DEF_WIDTH;
-	fmt->height = AR0830_EMBEDDED_DATA_HEIGHT;
-	fmt->code = info->edata;
-	fmt->field = V4L2_FIELD_NONE;
-
-	return 0;
+	return __ar0830_set_routing(sd, state, &routing);
 }
 
 static const struct v4l2_subdev_pad_ops ar0830_subdev_pad_ops = {
@@ -2086,6 +2186,7 @@ static const struct v4l2_subdev_pad_ops ar0830_subdev_pad_ops = {
 	.set_selection = ar0830_set_selection,
 	.get_frame_desc = ar0830_get_frame_desc,
 	.get_mbus_config = ar0830_get_mbus_config,
+	.set_routing = ar0830_set_routing,
 	.enable_streams = ar0830_enable_streams,
 	.disable_streams = ar0830_disable_streams,
 };
