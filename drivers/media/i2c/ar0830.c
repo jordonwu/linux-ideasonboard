@@ -227,6 +227,8 @@
 
 #define AR0830_FRAME_LENGTH_OVERHEAD		320
 
+#define AR0830_HDR_VC				1
+
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
 	AR0830_PAD_IMAGE,
@@ -340,6 +342,8 @@ struct ar0830 {
 		struct v4l2_ctrl *vflip;
 	};
 	struct v4l2_ctrl *hdr_mode;
+
+	u64 enabled_streams;
 };
 
 static inline struct ar0830 *to_ar0830(struct v4l2_subdev *sd)
@@ -935,10 +939,11 @@ static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 
 	val = (dual_vc ? AR0830_MIPI_VCI_MODE : 0)
 	    | AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10)
-	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? 1 : 0)
+	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? AR0830_HDR_VC : 0)
 	    | AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0));
 	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE, val, &ret);
-	cci_write(sensor->regmap, CCI_REG16(0x3098), dual_vc ? 1 : 0, &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3098),
+		  dual_vc ? AR0830_HDR_VC : 0, &ret);
 
 	/* TODO: Set according to format ? */
 	cci_write(sensor->regmap, AR0830_MIPI_DATA_TYPE_INTERLEAVE,
@@ -1957,7 +1962,7 @@ static int ar0830_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
 		entry->pixelcode = img_code;
 		entry->stream = AR0830_STREAM_HDR;
 		entry->bus.csi2.vc = hdr_mode == AR0830_HDR_MODE_DOL_2VC
-				   ? 1 : 0;
+				   ? AR0830_HDR_VC : 0;
 		entry->bus.csi2.dt = info->dt;
 		entry++;
 	}
@@ -2135,6 +2140,8 @@ static int ar0830_enable_streams(struct v4l2_subdev *sd,
 				 struct v4l2_subdev_state *state, u32 pad,
 				 u64 streams_mask)
 {
+	const u32 image_streams = BIT(AR0830_STREAM_IMAGE)
+				| BIT(AR0830_STREAM_HDR);
 	struct ar0830 *sensor = to_ar0830(sd);
 	int ret;
 
@@ -2142,8 +2149,9 @@ static int ar0830_enable_streams(struct v4l2_subdev *sd,
 	 * The image stream controls sensor streaming, as embedded data isn't
 	 * controllable independently.
 	 */
-	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
-		return 0;
+	if (!(streams_mask & image_streams) ||
+	    sensor->enabled_streams & image_streams)
+		goto done;
 
 	ret = pm_runtime_resume_and_get(sensor->dev);
 	if (ret < 0)
@@ -2157,6 +2165,8 @@ static int ar0830_enable_streams(struct v4l2_subdev *sd,
 		return ret;
 	}
 
+done:
+	sensor->enabled_streams |= streams_mask;
 	return 0;
 }
 
@@ -2164,13 +2174,18 @@ static int ar0830_disable_streams(struct v4l2_subdev *sd,
 				  struct v4l2_subdev_state *state, u32 pad,
 				  u64 streams_mask)
 {
+	const u32 image_streams = BIT(AR0830_STREAM_IMAGE)
+				| BIT(AR0830_STREAM_HDR);
 	struct ar0830 *sensor = to_ar0830(sd);
+
+	sensor->enabled_streams &= ~streams_mask;
 
 	/*
 	 * The image stream controls sensor streaming, as embedded data isn't
 	 * controllable independently.
 	 */
-	if (!(streams_mask & BIT(AR0830_STREAM_IMAGE)))
+	if (!(streams_mask & image_streams) ||
+	    sensor->enabled_streams & image_streams)
 		return 0;
 
 	ar0830_stop_streaming(sensor);
