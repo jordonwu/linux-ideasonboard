@@ -12,6 +12,7 @@
  *
  */
 
+#include <linux/cleanup.h>
 #include <linux/clk.h>
 #include <linux/debugfs.h>
 #include <linux/delay.h>
@@ -26,7 +27,9 @@
 #include <linux/pm_runtime.h>
 #include <linux/regulator/consumer.h>
 #include <linux/reset.h>
+#include <linux/seq_file.h>
 #include <linux/spinlock.h>
+#include <linux/string.h>
 
 #include <media/mipi-csi2.h>
 #include <media/v4l2-common.h>
@@ -367,6 +370,7 @@ struct mipi_csis_device {
 		bool enable;
 		u32 hs_settle;
 		u32 clk_settle;
+		int vc_ids[MIPI_CSIS_MAX_CHANNELS];
 	} debug;
 };
 
@@ -617,7 +621,7 @@ static void __mipi_csis_set_format(struct mipi_csis_device *csis,
 		val |= MIPI_CSIS_ISPCFG_PIXEL_MODE_DUAL;
 
 	val |= MIPI_CSIS_ISPCFG_DATAFORMAT(csis_fmt->data_type);
-	val |= MIPI_CSIS_ISPCFG_VIRTUAL_CHANNEL(0);
+	val |= MIPI_CSIS_ISPCFG_VIRTUAL_CHANNEL(max(csis->debug.vc_ids[0], 0));
 
 	mipi_csis_write(csis, MIPI_CSIS_ISP_CONFIG_CH(0), val);
 
@@ -693,6 +697,8 @@ static void mipi_csis_set_params(struct mipi_csis_device *csis,
 
 	if (csis->info->version == MIPI_CSIS_V3_3)
 		val |= MIPI_CSIS_CMN_CTRL_INTERLEAVE_MODE_DT;
+	if (csis->debug.vc_ids[0] >= 0)
+		val |= MIPI_CSIS_CMN_CTRL_INTERLEAVE_MODE_VC;
 
 	mipi_csis_write(csis, MIPI_CSIS_CMN_CTRL, val);
 
@@ -993,10 +999,79 @@ static int mipi_csis_dump_regs_show(struct seq_file *m, void *private)
 }
 DEFINE_SHOW_ATTRIBUTE(mipi_csis_dump_regs);
 
+static int mipi_csis_debug_vc_ids_show(struct seq_file *m, void *private)
+{
+	struct mipi_csis_device *csis = m->private;
+
+	for (unsigned int i = 0; i < csis->num_channels; ++i)
+		seq_printf(m, "%d ", csis->debug.vc_ids[i]);
+
+	seq_printf(m, "\n");
+	return 0;
+}
+
+static ssize_t mipi_csis_debug_vc_ids_write(struct file *file,
+					    const char __user *user_buf,
+					    size_t len, loff_t *pos)
+{
+	struct seq_file *sfile = file->private_data;
+	struct mipi_csis_device *csis = sfile->private;
+	char *buf __free(kfree) = NULL;
+	char *p;
+	int ret;
+
+	buf = memdup_user_nul(user_buf, len);
+	if (IS_ERR(buf)) {
+		ret = PTR_ERR(buf);
+		buf = NULL;
+		return ret;
+	}
+
+	p = buf;
+
+	for (unsigned int i = 0; i < csis->num_channels; ++i) {
+		long vc_id;
+		char *end;
+
+		if (p - buf >= len)
+			return len;
+
+		p = skip_spaces(p);
+		if (*p == '\0')
+			return len;
+
+		for (end = p; !isspace(*end); ++end) {
+			if (*end == '\0')
+				break;
+		}
+
+		*end = '\0';
+
+		ret = kstrtol(p, 10, &vc_id);
+		if (ret)
+			return ret;
+
+		if (vc_id < -1 || vc_id > 3)
+			return -EINVAL;
+
+		csis->debug.vc_ids[i] = vc_id;
+
+		p = end + 1;
+	}
+
+	return len;
+}
+DEFINE_SHOW_STORE_ATTRIBUTE(mipi_csis_debug_vc_ids);
+
 static void mipi_csis_debugfs_init(struct mipi_csis_device *csis)
 {
+	unsigned int i;
+
 	csis->debug.hs_settle = UINT_MAX;
 	csis->debug.clk_settle = UINT_MAX;
+
+	for (i = 0; i < ARRAY_SIZE(csis->debug.vc_ids); ++i)
+		csis->debug.vc_ids[i] = -1;
 
 	csis->debugfs_root = debugfs_create_dir(dev_name(csis->dev), NULL);
 
@@ -1008,6 +1083,8 @@ static void mipi_csis_debugfs_init(struct mipi_csis_device *csis)
 			   &csis->debug.clk_settle);
 	debugfs_create_u32("ths_settle", 0600, csis->debugfs_root,
 			   &csis->debug.hs_settle);
+	debugfs_create_file("vc_ids", 0600, csis->debugfs_root, csis,
+			    &mipi_csis_debug_vc_ids_fops);
 }
 
 static void mipi_csis_debugfs_exit(struct mipi_csis_device *csis)
@@ -1189,6 +1266,7 @@ static int mipi_csis_set_fmt(struct v4l2_subdev *sd,
 static int mipi_csis_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
 				    struct v4l2_mbus_frame_desc *fd)
 {
+	struct mipi_csis_device *csis = sd_to_mipi_csis_device(sd);
 	struct v4l2_mbus_frame_desc_entry *entry = &fd->entry[0];
 	const struct csis_pix_format *csis_fmt;
 	const struct v4l2_mbus_framefmt *fmt;
@@ -1210,7 +1288,7 @@ static int mipi_csis_get_frame_desc(struct v4l2_subdev *sd, unsigned int pad,
 
 	entry->flags = 0;
 	entry->pixelcode = csis_fmt->code;
-	entry->bus.csi2.vc = 0;
+	entry->bus.csi2.vc = max(csis->debug.vc_ids[0], 0);
 	entry->bus.csi2.dt = csis_fmt->data_type;
 
 	return 0;
