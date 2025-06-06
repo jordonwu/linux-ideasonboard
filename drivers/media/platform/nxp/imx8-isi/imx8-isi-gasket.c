@@ -17,7 +17,7 @@
 
 #define GASKET_CTRL				0x0000
 #define GASKET_CTRL_DATA_TYPE(dt)		((dt) << 8)
-#define GASKET_CTRL_DATA_TYPE_MASK		(0x3f << 8)
+#define GASKET_CTRL_VC_ID(vc)			((vc) << 4)
 #define GASKET_CTRL_DUAL_COMP_ENABLE		BIT(1)
 #define GASKET_CTRL_ENABLE			BIT(0)
 
@@ -34,7 +34,9 @@ static void mxc_imx8_gasket_enable(struct mxc_isi_dev *isi,
 	regmap_write(isi->gasket, GASKET_BASE(port) + GASKET_HSIZE, fmt->width);
 	regmap_write(isi->gasket, GASKET_BASE(port) + GASKET_VSIZE, fmt->height);
 
-	val = GASKET_CTRL_DATA_TYPE(fd->entry[0].bus.csi2.dt);
+	val = GASKET_CTRL_VC_ID(fd->entry[0].bus.csi2.vc)
+	    | GASKET_CTRL_DATA_TYPE(fd->entry[0].bus.csi2.dt);
+
 	if (fd->entry[0].bus.csi2.dt == MIPI_CSI2_DT_YUV422_8B)
 		val |= GASKET_CTRL_DUAL_COMP_ENABLE;
 
