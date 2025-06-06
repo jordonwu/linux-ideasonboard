@@ -245,6 +245,12 @@ enum ar0830_cfa {
 	AR0830_CFA_RGB_IR,
 };
 
+enum ar0830_hdr_mode {
+	AR0830_HDR_MODE_DISABLED,
+	AR0830_HDR_MODE_DOL_1VC,
+	AR0830_HDR_MODE_DOL_2VC,
+};
+
 struct ar0830_model {
 	enum ar0830_cfa cfa;
 };
@@ -332,8 +338,7 @@ struct ar0830 {
 		struct v4l2_ctrl *hflip;
 		struct v4l2_ctrl *vflip;
 	};
-
-	bool hdr;
+	struct v4l2_ctrl *hdr_mode;
 };
 
 static inline struct ar0830 *to_ar0830(struct v4l2_subdev *sd)
@@ -813,7 +818,7 @@ static int ar0830_configure_mipi(struct ar0830 *sensor,
 	return ret;
 }
 
-static int ar0830_set_hdr(struct ar0830 *sensor, bool enable)
+static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 {
 	/*
 	 * The AR0830 supports line-interleaved HDR with two exposures (DOL) or
@@ -870,9 +875,11 @@ static int ar0830_set_hdr(struct ar0830 *sensor, bool enable)
 	 * two gains. It seems to be extended automatically by the sensor.
 	 */
 
+	bool dual_vc = hdr_mode == AR0830_HDR_MODE_DOL_2VC;
 	int ret = 0;
+	u32 val;
 
-	if (!enable) {
+	if (hdr_mode == AR0830_HDR_MODE_DISABLED) {
 		cci_write(sensor->regmap, CCS_R_HDR_MODE, 0, &ret);
 		cci_write(sensor->regmap, AR0830_READ_MODE, 0, &ret);
 
@@ -907,21 +914,21 @@ static int ar0830_set_hdr(struct ar0830 *sensor, bool enable)
 		  AR0830_READ_MODE_TWO_EXPOSURE, &ret);
 
 	/* 
-	 * Disable padding rows. The purpose of the VCI_OPTIONS field is
-	 * unknown.
+	 * Disable padding rows and configure VC usage, using VC1 to transmit
+	 * the T2 lines. The purpose of the VCI_OPTIONS field is not fully
+	 * understood.
 	 */
 	cci_write(sensor->regmap, AR0830_MIPI_EXTRA_CONFIG,
-		  AR0830_MIPI_PADDING_DISABLE | AR0830_MIPI_VCI_OPTION(2),
+		  AR0830_MIPI_PADDING_DISABLE |
+		  (dual_vc ? AR0830_MIPI_VCI_OPTION(2) : 0),
 		  &ret);
 
-	/* Enable virtual channel mode, use VC1 to transmit the T2 lines. */
-	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE,
-		  AR0830_MIPI_VCI_MODE |
-		  AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10) |
-		  AR0830_MIPI_VIRTUAL_CHANNEL_PRG(0) |
-		  AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0)),
-		  &ret);
-	cci_write(sensor->regmap, CCI_REG16(0x3098), 1 , &ret);
+	val = (dual_vc ? AR0830_MIPI_VCI_MODE : 0)
+	    | AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10)
+	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? 1 : 0)
+	    | AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0));
+	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE, val, &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3098), dual_vc ? 1 : 0, &ret);
 
 	/* TODO: Set according to format ? */
 	cci_write(sensor->regmap, AR0830_MIPI_DATA_TYPE_INTERLEAVE,
@@ -949,6 +956,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	const struct ar0830_format_info *info;
 	const struct v4l2_rect *crop;
 	const struct v4l2_rect *compose;
+	u32 hdr_mode = sensor->hdr_mode->val;
 	unsigned int bin_x, bin_y;
 	unsigned int i;
 	u64 revision;
@@ -978,7 +986,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	if (ret)
 		goto error;
 
-	if (sensor->hdr)
+	if (hdr_mode != AR0830_HDR_MODE_DISABLED)
 		cci_multi_reg_write(sensor->regmap, ar0830_analog_setup_hdr,
 				    ARRAY_SIZE(ar0830_analog_setup_hdr), &ret);
 	else
@@ -1066,7 +1074,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	cci_write(sensor->regmap, AR0830_EMBEDDED_DATA_CTRL, 0, &ret);
 	cci_write(sensor->regmap, CCI_REG16(0x3600), 0x94df, &ret);
 
-	if (sensor->hdr)
+	if (hdr_mode != AR0830_HDR_MODE_DISABLED)
 		cci_multi_reg_write(sensor->regmap, ar0830_gain_table_hdr,
 				    ARRAY_SIZE(ar0830_gain_table_hdr), &ret);
 	else
@@ -1083,7 +1091,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	if (ret)
 		goto error;
 
-	ret = ar0830_set_hdr(sensor, sensor->hdr);
+	ret = ar0830_set_hdr(sensor, hdr_mode);
 	if (ret)
 		goto error;
 
@@ -1093,7 +1101,7 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	 * Update the sequencer timings in line-interleaved HDR with increased
 	 * shutter period.
 	 */
-	if (sensor->hdr)
+	if (hdr_mode != AR0830_HDR_MODE_DISABLED)
 		cci_multi_reg_write(sensor->regmap, ar0830_sequencer_hdr,
 				    ARRAY_SIZE(ar0830_sequencer_hdr), &ret);
 
@@ -1279,7 +1287,8 @@ static int ar0830_pll_update(struct ar0830 *sensor,
 
 static const char * const ar0830_hdr_mode_menu[] = {
 	"HDR Disabled",
-	"HDR Enabled",
+	"HDR DOL 1VC",
+	"HDR DOL 2VC",
 };
 
 static const char * const ar0830_test_pattern_menu[] = {
@@ -1396,13 +1405,6 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 
 	case V4L2_CID_LINK_FREQ:
 		ret = ar0830_pll_update(sensor, info);
-		break;
-
-	case V4L2_CID_HDR_SENSOR_MODE:
-		sensor->hdr = ctrl->val;
-		break;
-
-	default:
 		break;
 	}
 
@@ -1572,10 +1574,11 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	sensor->vflip = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					  V4L2_CID_VFLIP, 0, 1, 1, 0);
 
-	v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
-				     V4L2_CID_HDR_SENSOR_MODE,
-				     ARRAY_SIZE(ar0830_hdr_mode_menu) - 1, 0, 0,
-				     ar0830_hdr_mode_menu);
+	sensor->hdr_mode =
+		v4l2_ctrl_new_std_menu_items(&sensor->ctrls, &ar0830_ctrl_ops,
+					     V4L2_CID_HDR_SENSOR_MODE,
+					     ARRAY_SIZE(ar0830_hdr_mode_menu) - 1,
+					     0, 0, ar0830_hdr_mode_menu);
 
 	if (sensor->ctrls.error) {
 		ret = sensor->ctrls.error;
