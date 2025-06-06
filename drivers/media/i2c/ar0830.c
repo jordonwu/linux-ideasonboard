@@ -817,7 +817,7 @@ static enum ar0830_hdr_mode ar0830_hdr_mode(struct ar0830 *sensor,
 		return AR0830_HDR_MODE_DISABLED;
 }
 
-static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
+static int ar0830_set_hdr(struct ar0830 *sensor, enum ar0830_hdr_mode hdr_mode)
 {
 	/*
 	 * The AR0830 supports line-interleaved HDR with two exposures (DOL) or
@@ -888,9 +888,49 @@ static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 	if (hdr_mode == AR0830_HDR_MODE_DISABLED) {
 		cci_write(sensor->regmap, CCS_R_HDR_MODE, 0, &ret);
 		cci_write(sensor->regmap, AR0830_READ_MODE, read_mode, &ret);
+		cci_write(sensor->regmap, AR0830_MIPI_EXTRA_CONFIG, 0, &ret);
+		cci_write(sensor->regmap, CCI_REG16(0x3098), 0, &ret);
 
 		return ret;
 	}
+
+	/*
+	 * Enable line-interleaved HDR with two exposures, using separate analog
+	 * and digital gains and direct control over the short exposure.
+	 */
+	cci_write(sensor->regmap, CCS_R_HDR_MODE,
+		  CCS_HDR_MODE_SEPARATE_DIGITAL_GAIN |
+		  CCS_HDR_MODE_EXPOSURE_CTRL_DIRECT | CCS_HDR_MODE_TIMING_MODE |
+		  CCS_HDR_MODE_SEPARATE_ANALOG_GAIN | CCS_HDR_MODE_ENABLED,
+		  &ret);
+
+	read_mode |= AR0830_READ_MODE_DELAY_T2_SHUTTER(3)
+		  |  AR0830_READ_MODE_TWO_EXPOSURE
+		  |  AR0830_READ_MODE_HDR_TYPE_LINE_INTERLEAVED;
+
+	cci_write(sensor->regmap, AR0830_READ_MODE, read_mode, &ret);
+
+	/*
+	 * Disable padding rows and configure VC usage, using VC1 to transmit
+	 * the T2 lines. The VCI_OPTIONS field must be set for dual VC
+	 * operation, but its exact purpose is not fully understood.
+	 */
+	cci_write(sensor->regmap, AR0830_MIPI_EXTRA_CONFIG,
+		  AR0830_MIPI_PADDING_DISABLE |
+                 (dual_vc ? AR0830_MIPI_VCI_OPTION(2) : 0),
+		  &ret);
+
+       val = (dual_vc ? AR0830_MIPI_VCI_MODE : 0)
+	    | AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10)
+	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? AR0830_HDR_VC : 0)
+	    | AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0));
+	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE, val, &ret);
+	cci_write(sensor->regmap, CCI_REG16(0x3098), dual_vc ? 1 : 0, &ret);
+
+	/* Set the data type for the second exposure to RAW10. */
+	cci_write(sensor->regmap, AR0830_MIPI_DATA_TYPE_INTERLEAVE,
+		  AR0830_MIPI_DATA_TYPE_DUMMY(MIPI_CSI2_DT_NULL) |
+		  AR0830_MIPI_DATA_TYPE_XMIT(MIPI_CSI2_DT_RAW10), &ret);
 
 #if 0
 	/*
@@ -904,45 +944,7 @@ static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 	cci_write(sensor->regmap, CCS_R_SHORT_ANALOG_EXPONENTIAL_GAIN_GLOBAL, 0, &ret);
 	cci_write(sensor->regmap, CCS_R_DIGITAL_GAIN_GLOBAL, 1 << 8, &ret);
 	cci_write(sensor->regmap, CCS_R_ANALOG_GAIN_CODE_GLOBAL, 0, &ret);
-#endif
 
-	/*
-	 * Enable line-interleaved HDR with two exposures, using separate analog
-	 * and digital gains and direct control over the short exposure.
-	 */
-	cci_write(sensor->regmap, CCS_R_HDR_MODE,
-		  CCS_HDR_MODE_SEPARATE_DIGITAL_GAIN |
-		  CCS_HDR_MODE_EXPOSURE_CTRL_DIRECT | CCS_HDR_MODE_TIMING_MODE |
-		  CCS_HDR_MODE_SEPARATE_ANALOG_GAIN | CCS_HDR_MODE_ENABLED,
-		  &ret);
-	cci_write(sensor->regmap, AR0830_READ_MODE, read_mode |
-		  AR0830_READ_MODE_DELAY_T2_SHUTTER(3) |
-		  AR0830_READ_MODE_TWO_EXPOSURE, &ret);
-
-	/* 
-	 * Disable padding rows and configure VC usage, using VC1 to transmit
-	 * the T2 lines. The purpose of the VCI_OPTIONS field is not fully
-	 * understood.
-	 */
-	cci_write(sensor->regmap, AR0830_MIPI_EXTRA_CONFIG,
-		  AR0830_MIPI_PADDING_DISABLE |
-		  (dual_vc ? AR0830_MIPI_VCI_OPTION(2) : 0),
-		  &ret);
-
-	val = (dual_vc ? AR0830_MIPI_VCI_MODE : 0)
-	    | AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10)
-	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? AR0830_HDR_VC : 0)
-	    | AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0));
-	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE, val, &ret);
-	cci_write(sensor->regmap, CCI_REG16(0x3098),
-		  dual_vc ? AR0830_HDR_VC : 0, &ret);
-
-	/* TODO: Set according to format ? */
-	cci_write(sensor->regmap, AR0830_MIPI_DATA_TYPE_INTERLEAVE,
-		  AR0830_MIPI_DATA_TYPE_DUMMY(MIPI_CSI2_DT_NULL) |
-		  AR0830_MIPI_DATA_TYPE_XMIT(MIPI_CSI2_DT_RAW10), &ret);
-
-#if 0
 	/*
 	 * Set by the DevWare .ini file. Should be configured by userspace
 	 * through HDR controls.
