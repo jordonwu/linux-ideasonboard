@@ -623,12 +623,14 @@ static void mipi_csis_system_enable(struct mipi_csis_device *csis, int on)
 
 static void __mipi_csis_set_format(struct mipi_csis_device *csis,
 				   const struct v4l2_mbus_framefmt *format,
-				   const struct csis_pix_format *csis_fmt)
+				   const struct csis_pix_format *csis_fmt,
+				   unsigned int channel)
 {
+	unsigned int vc_id = max(csis->debug.vc_ids[channel], 0);
 	u32 val;
 
 	/* Color format */
-	val = mipi_csis_read(csis, MIPI_CSIS_ISP_CONFIG_CH(0));
+	val = mipi_csis_read(csis, MIPI_CSIS_ISP_CONFIG_CH(channel));
 	val &= ~(MIPI_CSIS_ISPCFG_PARALLEL | MIPI_CSIS_ISPCFG_PIXEL_MODE_MASK |
 		 MIPI_CSIS_ISPCFG_DATAFORMAT_MASK |
 		 MIPI_CSIS_ISPCFG_VIRTUAL_CHANNEL_MASK);
@@ -650,12 +652,12 @@ static void __mipi_csis_set_format(struct mipi_csis_device *csis,
 		val |= MIPI_CSIS_ISPCFG_PIXEL_MODE_DUAL;
 
 	val |= MIPI_CSIS_ISPCFG_DATAFORMAT(csis_fmt->data_type);
-	val |= MIPI_CSIS_ISPCFG_VIRTUAL_CHANNEL(max(csis->debug.vc_ids[0], 0));
+	val |= MIPI_CSIS_ISPCFG_VIRTUAL_CHANNEL(vc_id);
 
-	mipi_csis_write(csis, MIPI_CSIS_ISP_CONFIG_CH(0), val);
+	mipi_csis_write(csis, MIPI_CSIS_ISP_CONFIG_CH(channel), val);
 
 	/* Pixel resolution */
-	mipi_csis_write(csis, MIPI_CSIS_ISP_RESOL_CH(0),
+	mipi_csis_write(csis, MIPI_CSIS_ISP_RESOL_CH(channel),
 			MIPI_CSIS_ISP_RESOL_VRESOL(format->height) |
 			MIPI_CSIS_ISP_RESOL_HRESOL(format->width));
 }
@@ -732,7 +734,8 @@ static void mipi_csis_set_params(struct mipi_csis_device *csis,
 
 	mipi_csis_write(csis, MIPI_CSIS_CMN_CTRL, val);
 
-	__mipi_csis_set_format(csis, format, csis_fmt);
+	for (unsigned int chan = 0; chan < csis->num_channels; ++chan)
+		__mipi_csis_set_format(csis, format, csis_fmt, chan);
 
 	mipi_csis_write(csis, MIPI_CSIS_DPHY_CMN_CTRL,
 			MIPI_CSIS_DPHY_CMN_CTRL_HSSETTLE(csis->hs_settle) |
