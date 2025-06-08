@@ -29,12 +29,17 @@ static void mxc_imx8_gasket_enable(struct mxc_isi_dev *isi,
 				   const struct v4l2_mbus_framefmt *fmt,
 				   const unsigned int port)
 {
+	const struct mxc_isi_pipe *pipe = &isi->pipes[port];
+	unsigned int vc_id = fd->entry[0].bus.csi2.vc;
 	u32 val;
 
 	regmap_write(isi->gasket, GASKET_BASE(port) + GASKET_HSIZE, fmt->width);
 	regmap_write(isi->gasket, GASKET_BASE(port) + GASKET_VSIZE, fmt->height);
 
-	val = GASKET_CTRL_VC_ID(fd->entry[0].bus.csi2.vc)
+	if (pipe->vc_ids[0] >= 0)
+		vc_id = pipe->vc_ids[0];
+
+	val = GASKET_CTRL_VC_ID(vc_id)
 	    | GASKET_CTRL_DATA_TYPE(fd->entry[0].bus.csi2.dt);
 
 	if (fd->entry[0].bus.csi2.dt == MIPI_CSI2_DT_YUV422_8B)
