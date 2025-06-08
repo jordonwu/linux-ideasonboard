@@ -760,6 +760,9 @@ int mxc_isi_pipe_init(struct mxc_isi_dev *isi, unsigned int id)
 	pipe->isi = isi;
 	pipe->regs = isi->regs + id * isi->pdata->reg_offset;
 
+	for (unsigned int i = 0; i < ARRAY_SIZE(pipe->vc_ids); ++i)
+		pipe->vc_ids[i] = -1;
+
 	mutex_init(&pipe->lock);
 
 	pipe->available_res = MXC_ISI_CHANNEL_RES_LINE_BUF

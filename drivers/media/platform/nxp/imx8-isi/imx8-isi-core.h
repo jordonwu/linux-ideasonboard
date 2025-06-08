@@ -257,6 +257,8 @@ struct mxc_isi_pipe {
 	u8				acquired_res;
 	u8				chained_res;
 	bool				chained;
+
+	int				vc_ids[2];
 };
 
 struct mxc_isi_m2m {

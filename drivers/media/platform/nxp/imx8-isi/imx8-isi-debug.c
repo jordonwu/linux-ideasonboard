@@ -108,6 +108,70 @@ static int mxc_isi_debug_dump_regs_show(struct seq_file *m, void *p)
 }
 DEFINE_SHOW_ATTRIBUTE(mxc_isi_debug_dump_regs);
 
+static int mxc_isi_debug_vc_ids_show(struct seq_file *m, void *private)
+{
+	struct mxc_isi_pipe *pipe = m->private;
+
+	for (unsigned int i = 0; i < ARRAY_SIZE(pipe->vc_ids); ++i)
+		seq_printf(m, "%d ", pipe->vc_ids[i]);
+
+	seq_printf(m, "\n");
+	return 0;
+}
+
+static ssize_t mxc_isi_debug_vc_ids_write(struct file *file,
+					  const char __user *user_buf,
+					  size_t len, loff_t *pos)
+{
+	struct seq_file *sfile = file->private_data;
+	struct mxc_isi_pipe *pipe = sfile->private;
+	char *buf __free(kfree) = NULL;
+	char *p;
+	int ret;
+
+	buf = memdup_user_nul(user_buf, len);
+	if (IS_ERR(buf)) {
+		ret = PTR_ERR(buf);
+		buf = NULL;
+		return ret;
+	}
+
+	p = buf;
+
+	for (unsigned int i = 0; i < ARRAY_SIZE(pipe->vc_ids); ++i) {
+		long vc_id;
+		char *end;
+
+		if (p - buf >= len)
+			return len;
+
+		p = skip_spaces(p);
+		if (*p == '\0')
+			return len;
+
+		for (end = p; !isspace(*end); ++end) {
+			if (*end == '\0')
+				break;
+		}
+
+		*end = '\0';
+
+		ret = kstrtol(p, 10, &vc_id);
+		if (ret)
+			return ret;
+
+		if (vc_id < -1 || vc_id > 3)
+			return -EINVAL;
+
+		pipe->vc_ids[i] = vc_id;
+
+		p = end + 1;
+	}
+
+	return len;
+}
+DEFINE_SHOW_STORE_ATTRIBUTE(mxc_isi_debug_vc_ids);
+
 void mxc_isi_debug_init(struct mxc_isi_dev *isi)
 {
 	unsigned int i;
@@ -121,6 +185,10 @@ void mxc_isi_debug_init(struct mxc_isi_dev *isi)
 		sprintf(name, "pipe%u", pipe->id);
 		debugfs_create_file(name, 0444, isi->debugfs_root, pipe,
 				    &mxc_isi_debug_dump_regs_fops);
+
+		sprintf(name, "vc_ids%u", pipe->id);
+		debugfs_create_file(name, 0x600, isi->debugfs_root, pipe,
+				    &mxc_isi_debug_vc_ids_fops);
 	}
 }
 
