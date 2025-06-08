@@ -338,9 +338,11 @@ static void mxc_isi_channel_set_control(struct mxc_isi_pipe *pipe,
 		val |= CHNL_CTRL_SRC_TYPE(CHNL_CTRL_SRC_TYPE_MEMORY);
 		val |= CHNL_CTRL_SRC_INPUT(pipe->isi->pdata->num_ports);
 	} else {
+		unsigned int vc_id = max(pipe->vc_ids[1], 0);
+
 		val |= CHNL_CTRL_SRC_TYPE(CHNL_CTRL_SRC_TYPE_DEVICE);
 		val |= CHNL_CTRL_SRC_INPUT(input);
-		val |= CHNL_CTRL_MIPI_VC_ID(0); /* FIXME: For CSI-2 only */
+		val |= CHNL_CTRL_MIPI_VC_ID(vc_id); /* FIXME: For CSI-2 only */
 	}
 
 	mxc_isi_write(pipe, CHNL_CTRL, val);
