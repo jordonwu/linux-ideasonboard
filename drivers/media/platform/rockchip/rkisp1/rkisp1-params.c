@@ -5,6 +5,7 @@
  * Copyright (C) 2017 Rockchip Electronics Co., Ltd.
  */
 
+#include <linux/bitfield.h>
 #include <linux/math.h>
 #include <linux/string.h>
 
@@ -1347,58 +1348,57 @@ static void rkisp1_wdr_config(struct rkisp1_params *params,
 			      const struct rkisp1_cif_isp_wdr_config *arg)
 {
 	unsigned int i;
-	u32 value = rkisp1_read(params->rkisp1, RKISP1_CIF_ISP_WDR_CTRL);
+	u32 value;
+
+	value = rkisp1_read(params->rkisp1, RKISP1_CIF_ISP_WDR_CTRL)
+	      & ~(RKISP1_CIF_ISP_WDR_USE_IREF |
+		  RKISP1_CIF_ISP_WDR_COLOR_SPACE_SELECT |
+		  RKISP1_CIF_ISP_WDR_CR_MAPPING_DISABLE |
+		  RKISP1_CIF_ISP_WDR_USE_Y9_8 |
+		  RKISP1_CIF_ISP_WDR_USE_RGB7_8 |
+		  RKISP1_CIF_ISP_WDR_DISABLE_TRANSIENT |
+		  RKISP1_CIF_ISP_WDR_RGB_FACTOR_MASK);
 
 	/* Colorspace and chrominance mapping */
 	if (arg->use_rgb_colorspace)
 		value |= RKISP1_CIF_ISP_WDR_COLOR_SPACE_SELECT;
-	else
-		value &= ~RKISP1_CIF_ISP_WDR_COLOR_SPACE_SELECT;
 
 	if (!arg->use_rgb_colorspace && arg->bypass_chroma_mapping)
 		value |= RKISP1_CIF_ISP_WDR_CR_MAPPING_DISABLE;
-	else
-		value &= ~RKISP1_CIF_ISP_WDR_CR_MAPPING_DISABLE;
 
 	/* Illumination reference */
 	if (arg->use_iref) {
-		value = RKISP1_CIF_ISP_WDR_USE_IREF;
+		value |= RKISP1_CIF_ISP_WDR_USE_IREF;
 
 		if (arg->iref_config.use_y9_8)
 			value |= RKISP1_CIF_ISP_WDR_USE_Y9_8;
-		else
-			value &= ~RKISP1_CIF_ISP_WDR_USE_Y9_8;
 
 		if (arg->iref_config.use_rgb7_8)
 			value |= RKISP1_CIF_ISP_WDR_USE_RGB7_8;
-		else
-			value &= ~RKISP1_CIF_ISP_WDR_USE_RGB7_8;
 
 		if (arg->iref_config.disable_transient)
 			value |= RKISP1_CIF_ISP_WDR_DISABLE_TRANSIENT;
-		else
-			value &= ~RKISP1_CIF_ISP_WDR_DISABLE_TRANSIENT;
 
-		value |= min_t(u8, arg->iref_config.rgb_factor,
-			       RKISP1_CIF_ISP_WDR_RGB_FACTOR_MAX)
-			 << RKISP1_CIF_ISP_WDR_RGB_FACTOR_SHIFT;
-	} else {
-		value &= ~RKISP1_CIF_ISP_WDR_USE_IREF;
+		value |= FIELD_PREP(RKISP1_CIF_ISP_WDR_RGB_FACTOR_MASK,
+				    min(arg->iref_config.rgb_factor,
+					RKISP1_CIF_ISP_WDR_RGB_FACTOR_MAX));
 	}
 
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_WDR_CTRL, value);
 
 	/* RGB and Luminance offsets */
-	value = arg->rgb_offset & RKISP1_CIF_ISP_WDR_OFFSET_MASK;
-	value |= (arg->luma_offset & RKISP1_CIF_ISP_WDR_OFFSET_MASK)
-		 << RKISP1_CIF_ISP_WDR_LUM_OFFSET_SHIFT;
+	value = FIELD_PREP(RKISP1_CIF_ISP_WDR_RGB_OFFSET_MASK,
+			   arg->rgb_offset)
+	      | FIELD_PREP(RKISP1_CIF_ISP_WDR_LUM_OFFSET_MASK,
+			   arg->luma_offset);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_WDR_OFFSET, value);
 
 	/* DeltaMin */
-	value = arg->dmin_thresh & RKISP1_CIF_ISP_WDR_DMIN_THRESH_MASK;
-	value |= min_t(u8, arg->dmin_strength,
-		       RKISP1_CIF_ISP_WDR_DMIN_STRENGTH_MAX)
-		 << RKISP1_CIF_ISP_WDR_DMIN_STRENGTH_SHIFT;
+	value = FIELD_PREP(RKISP1_CIF_ISP_WDR_DMIN_THRESH_MASK,
+			   arg->dmin_thresh)
+	      | FIELD_PREP(RKISP1_CIF_ISP_WDR_DMIN_STRENGTH_MASK,
+			   min(arg->dmin_strength,
+			       RKISP1_CIF_ISP_WDR_DMIN_STRENGTH_MAX));
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_WDR_DELTAMIN, value);
 
 	/* Tone curve */
@@ -1407,7 +1407,8 @@ static void rkisp1_wdr_config(struct rkisp1_params *params,
 			     arg->tone_curve.dY[i]);
 	for (i = 0; i < RKISP1_CIF_ISP_WDR_CURVE_NUM_COEFF; i++)
 		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_WDR_TONECURVE_YM(i),
-			     arg->tone_curve.ym[i]);
+			     arg->tone_curve.ym[i] &
+				     RKISP1_CIF_ISP_WDR_TONE_CURVE_YM_MASK);
 }
 
 static void
@@ -2204,6 +2205,11 @@ static const struct rkisp1_ext_params_handler {
 		.handler	= rkisp1_ext_params_wdr,
 		.group		= RKISP1_EXT_PARAMS_BLOCK_GROUP_OTHERS,
 	},
+	[RKISP1_EXT_PARAMS_BLOCK_TYPE_WDR] = {
+		.size		= sizeof(struct rkisp1_ext_params_wdr_config),
+		.handler	= rkisp1_ext_params_wdr,
+		.group		= RKISP1_EXT_PARAMS_BLOCK_GROUP_OTHERS,
+	},
 };
 
 static void rkisp1_ext_params_config(struct rkisp1_params *params,
@@ -2822,6 +2828,44 @@ static int rkisp1_params_init_vb2_queue(struct vb2_queue *q,
 	return vb2_queue_init(q);
 }
 
+static int rkisp1_params_ctrl_init(struct rkisp1_params *params)
+{
+	struct v4l2_ctrl_config ctrl_config = {
+		.id = RKISP1_CID_SUPPORTED_PARAMS_BLOCKS,
+		.name = "Supported Params Blocks",
+		.type = V4L2_CTRL_TYPE_BITMASK,
+		.flags = V4L2_CTRL_FLAG_READ_ONLY,
+	};
+	int ret;
+
+	v4l2_ctrl_handler_init(&params->ctrls, 1);
+
+	for (unsigned int i = 0; i < ARRAY_SIZE(rkisp1_ext_params_handlers); i++) {
+		const struct rkisp1_ext_params_handler *block_handler;
+
+		block_handler = &rkisp1_ext_params_handlers[i];
+		ctrl_config.max |= BIT(i);
+
+		if ((params->rkisp1->info->features & block_handler->features) !=
+		    block_handler->features)
+			continue;
+
+		ctrl_config.def |= BIT(i);
+	}
+
+	v4l2_ctrl_new_custom(&params->ctrls, &ctrl_config, NULL);
+
+	params->vnode.vdev.ctrl_handler = &params->ctrls;
+
+	if (params->ctrls.error) {
+		ret = params->ctrls.error;
+		v4l2_ctrl_handler_free(&params->ctrls);
+		return ret;
+	}
+
+	return 0;
+}
+
 int rkisp1_params_register(struct rkisp1_device *rkisp1)
 {
 	struct rkisp1_params *params = &rkisp1->params;
@@ -2849,7 +2893,9 @@ int rkisp1_params_register(struct rkisp1_device *rkisp1)
 	vdev->queue = &node->buf_queue;
 	vdev->device_caps = V4L2_CAP_STREAMING | V4L2_CAP_META_OUTPUT;
 	vdev->vfl_dir = VFL_DIR_TX;
-	rkisp1_params_init_vb2_queue(vdev->queue, params);
+	ret = rkisp1_params_init_vb2_queue(vdev->queue, params);
+	if (ret)
+		goto err_media;
 
 	params->metafmt = &rkisp1_params_formats[RKISP1_PARAMS_FIXED];
 
@@ -2863,18 +2909,26 @@ int rkisp1_params_register(struct rkisp1_device *rkisp1)
 	node->pad.flags = MEDIA_PAD_FL_SOURCE;
 	ret = media_entity_pads_init(&vdev->entity, 1, &node->pad);
 	if (ret)
-		goto error;
+		goto err_media;
+
+	ret = rkisp1_params_ctrl_init(params);
+	if (ret) {
+		dev_err(rkisp1->dev, "Control initialization error %d\n", ret);
+		goto err_media;
+	}
 
 	ret = video_register_device(vdev, VFL_TYPE_VIDEO, -1);
 	if (ret) {
 		dev_err(rkisp1->dev,
 			"failed to register %s, ret=%d\n", vdev->name, ret);
-		goto error;
+		goto err_ctrl;
 	}
 
 	return 0;
 
-error:
+err_ctrl:
+	v4l2_ctrl_handler_free(&params->ctrls);
+err_media:
 	media_entity_cleanup(&vdev->entity);
 	mutex_destroy(&node->vlock);
 	return ret;
@@ -2890,6 +2944,7 @@ void rkisp1_params_unregister(struct rkisp1_device *rkisp1)
 		return;
 
 	vb2_video_unregister_device(vdev);
+	v4l2_ctrl_handler_free(&params->ctrls);
 	media_entity_cleanup(&vdev->entity);
 	mutex_destroy(&node->vlock);
 }
