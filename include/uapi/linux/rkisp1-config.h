@@ -177,6 +177,15 @@
 #define RKISP1_CIF_ISP_WDR_CURVE_NUM_DY_REGS	4
 
 /*
+ * Stitching
+ */
+#define RKISP1_CIF_ISP_STITCHING0_COMPRESS_LUT_SIZE 15
+#define RKISP1_CIF_ISP_STITCHING0_MAX_EXPOSURES		3
+#define RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_L	0
+#define RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_S	1
+#define RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_VS	2
+
+/*
  * Measurement types
  */
 #define RKISP1_CIF_ISP_STAT_AWB           (1U << 0)
@@ -962,6 +971,75 @@ struct rkisp1_cif_isp_wdr_config {
 	__u8 use_iref;
 };
 
+
+/* Todo: Find better names
+ * 0: dual DCG mode 3x12-bit (default)
+ * 1: DOL 3 Frame 3x12-bit
+ * 2: 3x12-bit line by line without waiting
+ * 3: 16-bit compressed data + 12-bit RAW
+ * 4: 2x12-bit dual DCG without waiting
+ * 5: DOL2 frame or 1 CG+VS sx12-bit RAW
+ * 6: L+S 2x12-bit RAW
+ */
+enum rkisp1_cif_isp_stitch_input_format {
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_DUAL_DCG_3X12BIT,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_DOL_3_FRAME_3x12BIT,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_LINE_BY_LINE_3x12BIT,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_16BIT_COMPRESSED_12BIT_RAW,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_DCG_2X12BIT,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_DOL_2_FRAME,
+	RKISP1_CIF_ISP_STITCH_INPUT_FORMAT_L_S_2X12BIT_RAW
+};
+
+
+struct rkisp1_cif_isp_stitch_control {
+	__u8 lin_enable;
+	__u8 B10_enable;
+	__u8 linear_combine_enable;
+	__u8 base_frame_selection;
+	__u8 combination_mode;
+	__u8 awb_gain_enable;
+};
+
+struct rkisp1_cif_isp_stitch_exposure_setting {
+	__u16 awb_gain_r;
+	__u16 awb_gain_gr;
+	__u16 awb_gain_gb;
+	__u16 awb_gain_b;
+	__u16 bls_r;
+	__u16 bls_gr;
+	__u16 bls_gb;
+	__u16 bls_b;
+	__u16 exposure_time;
+};
+struct rkisp1_cif_isp_stitch_config {
+	struct rkisp1_cif_isp_stitch_control control;
+	__u32 hdr_input_format_type;
+	__u8 bit_depth_L;
+	__u8 bit_depth_S;
+	__u8 bit_depth_LS;
+	__u8 bit_depth_VS;
+	__u16 ratio_long_short_0;
+	__u16 ratio_long_short_1;
+	__u16 ratio_veryshort_short_0;
+	__u16 ratio_veryshort_short_1;
+	__u16 trans_range_start_linear;
+	__u16 trans_range_norm_factor_mul_linear;
+	__u16 trans_range_start_nonlinear;
+	__u16 trans_range_norm_factor_mul_nonlinear;
+	__u16 short_extend_bit;
+	__u16 veryshort_valid_thresh;
+	__u16 veryshort_offset_val;
+	__u16 long_sat_thresh;
+	__u16 long_sat_combine_weight;
+	__u16 out_hblank;
+	__u16 out_vblank;
+	__u16 dummy_hblank;
+	__u16 compress_lut[RKISP1_CIF_ISP_STITCHING0_COMPRESS_LUT_SIZE];
+	struct rkisp1_cif_isp_stitch_exposure_setting
+		exposure_settings[RKISP1_CIF_ISP_STITCHING0_MAX_EXPOSURES];
+};
+
 /*---------- PART2: Measurement Statistics ------------*/
 
 /**
@@ -1156,6 +1234,7 @@ enum rkisp1_ext_params_block_type {
 	RKISP1_EXT_PARAMS_BLOCK_TYPE_COMPAND_EXPAND,
 	RKISP1_EXT_PARAMS_BLOCK_TYPE_COMPAND_COMPRESS,
 	RKISP1_EXT_PARAMS_BLOCK_TYPE_WDR,
+	RKISP1_EXT_PARAMS_BLOCK_TYPE_STITCH,
 };
 
 #define RKISP1_EXT_PARAMS_FL_BLOCK_DISABLE	(1U << 0)
@@ -1555,6 +1634,23 @@ struct rkisp1_ext_params_wdr_config {
 	struct rkisp1_cif_isp_wdr_config config;
 } __attribute__((aligned(8)));
 
+/**
+ * struct rkisp1_ext_params_stitch_config - RkISP1 extensible params
+ *                                          Stitching config
+ *
+ * RkISP1 extensible parameters Stitch block.
+ * Identified by :c:type:`RKISP1_EXT_PARAMS_BLOCK_TYPE_STITCH`
+ *
+ * @header: The RkISP1 extensible parameters header, see
+ *	    :c:type:`rkisp1_ext_params_block_header`
+ * @config: WDR configuration, see
+ *	    :c:type:`rkisp1_cif_isp_stitch_config`
+ */
+struct rkisp1_ext_params_stitch_config {
+	struct rkisp1_ext_params_block_header header;
+	struct rkisp1_cif_isp_stitch_config config;
+} __attribute__((aligned(8)));
+
 /*
  * The rkisp1_ext_params_compand_curve_config structure is counted twice as it
  * is used for both the COMPAND_EXPAND and COMPAND_COMPRESS block types.
@@ -1579,8 +1675,8 @@ struct rkisp1_ext_params_wdr_config {
 	sizeof(struct rkisp1_ext_params_afc_config)			+\
 	sizeof(struct rkisp1_ext_params_compand_bls_config)		+\
 	sizeof(struct rkisp1_ext_params_compand_curve_config)		+\
-	sizeof(struct rkisp1_ext_params_compand_curve_config)		+\
-	sizeof(struct rkisp1_ext_params_wdr_config))
+	sizeof(struct rkisp1_ext_params_wdr_config)			+\
+	sizeof(struct rkisp1_ext_params_stitch_config))
 
 /**
  * enum rksip1_ext_param_buffer_version - RkISP1 extensible parameters version
