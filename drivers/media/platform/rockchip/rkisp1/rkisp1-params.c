@@ -62,6 +62,7 @@ union rkisp1_ext_params_config {
 	struct rkisp1_ext_params_compand_bls_config compand_bls;
 	struct rkisp1_ext_params_compand_curve_config compand_curve;
 	struct rkisp1_ext_params_wdr_config wdr;
+	struct rkisp1_ext_params_stitch_config stitch;
 };
 
 enum rkisp1_params_formats {
@@ -1411,6 +1412,161 @@ static void rkisp1_wdr_config(struct rkisp1_params *params,
 				     RKISP1_CIF_ISP_WDR_TONE_CURVE_YM_MASK);
 }
 
+static void rkisp1_stitch_config(struct rkisp1_params *params,
+			      const struct rkisp1_cif_isp_stitch_config *arg)
+{
+	u32 value;
+
+	/* Saturation parameters long */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_LS_MASK,
+			   arg->bit_depth_LS)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_VS_MASK,
+			   arg->bit_depth_VS)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_S_MASK,
+			   arg->bit_depth_S)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_L_MASK,
+			   arg->bit_depth_L);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT, value);
+
+	/* Stitching ratio long short */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_L_S_0_MASK,
+			   arg->ratio_long_short_0)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_L_S_1_MASK,
+			   arg->ratio_long_short_1);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_LS, value);
+
+	/* Stitching ratio longsort veryshort */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_VS_S_0_MASK,
+			   arg->ratio_veryshort_short_0)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_VS_S_1_MASK,
+			   arg->ratio_veryshort_short_1);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_VS, value);
+
+	/* Transmission range linear */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_L_MASK,
+				arg->trans_range_start_linear)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_L_MASK,
+				arg->trans_range_norm_factor_mul_linear);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_LINEAR, value);
+
+	/* Transmission range nonlinear */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_NL_MASK,
+				arg->trans_range_start_nonlinear)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_NL_MASK,
+				arg->trans_range_norm_factor_mul_nonlinear);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_NONLINEAR, value);
+
+	/* Saturation levels */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_VS_OFFSET_VAL_MASK,
+			   arg->veryshort_offset_val)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_VS_VALID_THRES_MASK,
+			   arg->veryshort_valid_thresh)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_S_EXTEND_BIT_MASK,
+			   arg->short_extend_bit);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_SAT_LEVEL, value);
+
+	/* Saturation parameters long */
+	value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_L_SAT_COMBINE_WEIGHT_MASK,
+			   arg->long_sat_combine_weight)
+	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_L_SAT_THRESH,
+			   arg->long_sat_thresh);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_LONG_SAT_PARAMS, value);
+
+
+	value = RKISP1_CIF_ISP_STITCHING0_STITCHING_HDR_INPUT_FORMAT(arg->hdr_input_format_type);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_HDR_MODE, value
+		);// | RKISP1_CIF_ISP_STITCHING0_PIXEL_INTERLEAVE_MODE_ENABLE);
+
+
+	for (unsigned int i = 0; i < RKISP1_CIF_ISP_STITCHING0_MAX_EXPOSURES; i++) {
+		const struct rkisp1_cif_isp_stitch_exposure_setting *exp =
+			&arg->exposure_settings[i];
+
+		value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_G_GB_MASK,
+			exp->awb_gain_gb)
+			| FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_G_GR_MASK,
+			exp->awb_gain_gr);
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_G(i), value);
+
+		value = FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_RB_R_MASK,
+			exp->awb_gain_r)
+			| FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_RB_B_MASK,
+			exp->awb_gain_b);
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_EXP_AWB_GAIN_RB(i), value);
+
+		/* Todo implement mapping from g/rg/rb/b to index */
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_A + i*16, exp->bls_r);
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_B + i*16, exp->bls_gr);
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_C + i*16, exp->bls_gb);
+		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_D + i*16, exp->bls_b);
+	}
+
+	/* Compress LUT */
+	for (unsigned int i = 0; i < 5; i++) {
+		value = arg->compress_lut[i*3]
+		      | arg->compress_lut[i*3+1] << 10
+		      | arg->compress_lut[i*3+2] << 20;
+		rkisp1_write(params->rkisp1,
+			     RKISP1_CIF_ISP_STITCHING0_COMPRESS_LUT_0 + i * 4, value);
+	}
+
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_LONG_EXPOSURE,
+		arg->exposure_settings[RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_L].exposure_time);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_SHORT_EXPOSURE,
+		arg->exposure_settings[RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_S].exposure_time);
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_VERY_SHORT_EXPOSURE,
+		arg->exposure_settings[RKISP1_CIF_ISP_STITCHING0_EXPOSURE_IDX_VS].exposure_time);
+
+	/* Todo: We need proper values for these */
+	//rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_OUT_HBLANK, 0x80 << 16 | 0x80);
+	/* Note: OUT_VBLANK contains a filed dummy_vs_hblank */
+	//rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_OUT_VBLANK, 0x80 << 16 | 0x36);
+
+
+	value = rkisp1_read(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL)
+	      & ~(RKISP1_CIF_ISP_STITCHING0_CTRL_LIN_ENABLE |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_B10_ENABLE |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_BASE_FRAME_SELECTION |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_COMBINATION_MODE_MASK |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_LINEAR_COMBINE_ENABLE |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_GEN_CFG_UPD |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_CFG_UPD |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_AWB_GAIN_ENABLE |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_HSYNC_POL |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_VSYNC |
+		  RKISP1_CIF_ISP_STITCHING0_CTRL_INFORM_ENABLE);
+
+
+	if (arg->control.lin_enable)
+		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_LIN_ENABLE;
+
+	if (arg->control.linear_combine_enable)
+		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_LINEAR_COMBINE_ENABLE;
+
+	if (arg->control.awb_gain_enable)
+		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_AWB_GAIN_ENABLE;
+
+	if (arg->control.base_frame_selection)
+		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_BASE_FRAME_SELECTION;
+
+	if (arg->control.B10_enable)
+		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_B10_ENABLE;
+
+	value |= FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_CTRL_COMBINATION_MODE_MASK,
+			    arg->control.combination_mode);
+
+	//value |= RKISP1_CIF_ISP_STITCHING0_CTRL_VSYNC;
+
+	value |= RKISP1_CIF_ISP_STITCHING0_CTRL_CFG_UPD;
+	//value |= RKISP1_CIF_ISP_STITCHING0_CTRL_GEN_CFG_UPD;
+	value |= RKISP1_CIF_ISP_STITCHING0_CTRL_INFORM_ENABLE;
+
+	/* These were set in the NXP code. The meaning is unknown */
+	value |= RKISP1_CIF_ISP_STITCHING0_CTRL_VS_ENABLE_BIT;
+
+	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL, value);
+}
+
 static void
 rkisp1_isp_isr_other_config(struct rkisp1_params *params,
 			    const struct rkisp1_params_cfg *new_params)
@@ -2087,6 +2243,38 @@ static void rkisp1_ext_params_wdr(struct rkisp1_params *params,
 				      RKISP1_CIF_ISP_WDR_CTRL_ENABLE);
 }
 
+
+static void rkisp1_ext_params_stitch(struct rkisp1_params *params,
+				  const union rkisp1_ext_params_config *block)
+{
+	const struct rkisp1_ext_params_stitch_config *stitch = &block->stitch;
+	u32 val;
+
+	if (stitch->header.flags & RKISP1_EXT_PARAMS_FL_BLOCK_DISABLE) {
+		rkisp1_param_clear_bits(params, RKISP1_CIF_ISP_STITCHING0_CTRL,
+					RKISP1_CIF_ISP_STITCHING0_CTRL_ENABLE);
+
+		val = rkisp1_read(params->rkisp1, RKISP1_CIF_VI_DPCL);
+		val &= ~RKISP1_CIF_VI_DPCL_IF_SEL_MASK;
+		rkisp1_write(params->rkisp1, RKISP1_CIF_VI_DPCL, val);
+		return;
+	}
+
+	rkisp1_stitch_config(params, &stitch->config);
+
+	if ((stitch->header.flags & RKISP1_EXT_PARAMS_FL_BLOCK_ENABLE) &&
+	    !(params->enabled_blocks & BIT(stitch->header.type))) {
+
+		val = rkisp1_read(params->rkisp1, RKISP1_CIF_VI_DPCL);
+		val &= ~RKISP1_CIF_VI_DPCL_IF_SEL_MASK;
+		val |= RKISP1_CIF_VI_DPCL_IF_SEL_HDR;
+		rkisp1_write(params->rkisp1, RKISP1_CIF_VI_DPCL, val);
+
+		rkisp1_param_set_bits(params, RKISP1_CIF_ISP_STITCHING0_CTRL,
+				      RKISP1_CIF_ISP_STITCHING0_CTRL_ENABLE);
+	}
+}
+
 typedef void (*rkisp1_block_handler)(struct rkisp1_params *params,
 			     const union rkisp1_ext_params_config *config);
 
@@ -2204,6 +2392,17 @@ static const struct rkisp1_ext_params_handler {
 		.size		= sizeof(struct rkisp1_ext_params_wdr_config),
 		.handler	= rkisp1_ext_params_wdr,
 		.group		= RKISP1_EXT_PARAMS_BLOCK_GROUP_OTHERS,
+	},
+	[RKISP1_EXT_PARAMS_BLOCK_TYPE_STITCH] = {
+		.size		= sizeof(struct rkisp1_ext_params_stitch_config),
+		.handler	= rkisp1_ext_params_stitch,
+		/*
+		 * The stitcher produces incorrect output data when configured
+		 * too early. So move it to the LSC group. This is not fully
+		 * understood.
+		 */
+		.group		= RKISP1_EXT_PARAMS_BLOCK_GROUP_LSC,
+		.features       = RKISP1_FEATURE_STITCH,
 	},
 };
 

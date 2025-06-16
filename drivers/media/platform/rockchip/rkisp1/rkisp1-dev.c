@@ -545,7 +545,8 @@ static const struct rkisp1_info imx8mp_isp_info = {
 	.isp_ver = RKISP1_V_IMX8MP,
 	.features = RKISP1_FEATURE_MAIN_STRIDE
 		  | RKISP1_FEATURE_DMA_34BIT
-		  | RKISP1_FEATURE_COMPAND,
+		  | RKISP1_FEATURE_COMPAND
+		  | RKISP1_FEATURE_STITCH,
 	.max_width = 4096,
 	.max_height = 3072,
 	.pm_domains = {
@@ -604,9 +605,11 @@ static int rkisp1_init_clocks(struct rkisp1_device *rkisp1)
 		struct clk *clk;
 
 		clk = devm_clk_get_optional(rkisp1->dev, "pclk");
-		if (IS_ERR(clk))
+		if (IS_ERR(clk)) {
+			rkisp1->features &= ~RKISP1_FEATURE_STITCH;
 			return dev_err_probe(rkisp1->dev, PTR_ERR(clk),
 					     "Failed to acquire pclk clock\n");
+		}
 
 		if (clk)
 			rkisp1->clks[rkisp1->clk_size++].clk = clk;
