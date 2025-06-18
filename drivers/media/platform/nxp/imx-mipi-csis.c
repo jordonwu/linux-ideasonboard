@@ -57,7 +57,7 @@
 
 /* CSIS common control */
 #define MIPI_CSIS_CMN_CTRL			0x04
-#define MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW	BIT(16)
+#define MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW_CH(x)	BIT(x + 16)
 #define MIPI_CSIS_CMN_CTRL_INTERLEAVE_MODE_NONE	(0 << 10)
 #define MIPI_CSIS_CMN_CTRL_INTERLEAVE_MODE_DT	(1 << 10)
 #define MIPI_CSIS_CMN_CTRL_INTERLEAVE_MODE_VC	(2 << 10)
@@ -773,9 +773,10 @@ static void mipi_csis_set_params(struct mipi_csis_device *csis,
 
 	/* Update the shadow register. */
 	val = mipi_csis_read(csis, MIPI_CSIS_CMN_CTRL);
+	for (unsigned int chan = 0; chan < csis->num_channels; ++chan)
+		val |= MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW_CH(chan);
 	mipi_csis_write(csis, MIPI_CSIS_CMN_CTRL,
-			val | MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW |
-			MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW_CTRL);
+			val | MIPI_CSIS_CMN_CTRL_UPDATE_SHADOW_CTRL);
 }
 
 static int mipi_csis_clk_enable(struct mipi_csis_device *csis)
