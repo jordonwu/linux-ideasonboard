@@ -646,7 +646,6 @@ static int mipi_csis_calculate_params(struct mipi_csis_device *csis,
 	const struct csis_pix_format *csis_fmt = NULL;
 	struct v4l2_subdev_route *route;
 	struct v4l2_mbus_frame_desc fd;
-	unsigned int vc_mask = 0;
 	s64 link_freq;
 	u32 lane_rate;
 	int ret;
@@ -663,10 +662,9 @@ static int mipi_csis_calculate_params(struct mipi_csis_device *csis,
 	 * output channel.
 	 *
 	 * This could be understood as per-channel VC and DT filters, with the
-	 * filter type being configured globally and the VC and DT oconfigured
-	 * per-channel, but tests don't seem to corroborate this interpretation.
-	 * Regardless of the VC configuration, channel 0 seems to receive all
-	 * VCs.
+	 * filter type being configured globally and the VC and DT configured
+	 * per-channel. VC tests seem to corroborate this interpretation, but DT
+	 * tests are yet to be performed.
 	 */
 	ret = v4l2_subdev_call(csis->source.sd, pad, get_frame_desc,
 			       csis->source.pad->index, &fd);
@@ -736,7 +734,6 @@ static int mipi_csis_calculate_params(struct mipi_csis_device *csis,
 		}
 
 		/* Record the VC and DT for the output channel. */
-		vc_mask |= BIT(entry->bus.csi2.vc);
 		channel->vc_mask |= BIT(entry->bus.csi2.vc);
 		channel->data_type = entry->bus.csi2.dt;
 
@@ -761,22 +758,13 @@ static int mipi_csis_calculate_params(struct mipi_csis_device *csis,
 			continue;
 
 		/*
-		 * In VC interleave mode, channel 0 combines all VCs, and
-		 * subsequent channels are limited to a single VC.
+		 * In VC interleave mode, each output channel is limited to a
+		 * single VC.
 		 */
-		if (params->interleave_vc) {
-			if (i == 0 && channel->vc_mask != vc_mask) {
-				dev_dbg(csis->dev,
-					"Channel 0 must output all VCs\n");
-				return -EPIPE;
-			}
-
-			if (i != 0 && hweight8(channel->vc_mask) != 1) {
-				dev_dbg(csis->dev,
-					"Channel %u must output a single VCs\n",
-					i);
-				return -EPIPE;
-			}
+		if (params->interleave_vc && hweight8(channel->vc_mask) != 1) {
+			dev_dbg(csis->dev,
+				"Channel %u must output a single VCs\n", i);
+			return -EPIPE;
 		}
 
 		format = v4l2_subdev_state_get_format(state, CSIS_PAD_SOURCE, i);
