@@ -60,6 +60,8 @@
 
 #define ISP_DEWARP_CONTROL				0x0138
 
+#define ISP_DEWARP_CONTROL_ID_MODE(x)			((x) << 23)
+#define ISP_DEWARP_CONTROL_ID_MODE_MASK			GENMASK(24,23)
 #define ISP_DEWARP_CONTROL_MIPI_CSI2_HS_POLARITY	BIT(22)
 #define ISP_DEWARP_CONTROL_MIPI_CSI2_VS_SEL_RISING	(0 << 20)
 #define ISP_DEWARP_CONTROL_MIPI_CSI2_VS_SEL_NEGATIVE	(1 << 20)
@@ -121,11 +123,26 @@ static int rkisp1_gasket_enable(struct rkisp1_device *rkisp1,
 	if (rkisp1->gasket_id == 0) {
 		mask = ISP_DEWARP_CONTROL_MIPI_CSI1_HS_POLARITY
 		     | ISP_DEWARP_CONTROL_MIPI_CSI1_VS_SEL_MASK
+		     | ISP_DEWARP_CONTROL_ID_MODE_MASK
 		     | ISP_DEWARP_CONTROL_MIPI_ISP1_LEFT_JUST_MODE
 		     | ISP_DEWARP_CONTROL_MIPI_ISP1_DATA_TYPE_MASK
 		     | ISP_DEWARP_CONTROL_GPR_ISP_0_DISABLE;
 		val = ISP_DEWARP_CONTROL_MIPI_CSI1_VS_SEL_POSITIVE
 		    | ISP_DEWARP_CONTROL_MIPI_ISP1_LEFT_JUST_MODE
+		    /* The function of ID mode is still unclear. docs:
+		    	00b - vc_id_disable; ID will not toggle during no data transmit;
+			01b - toggle 0,2 during no data transmit;
+			10b - toggle 0,1 during no data transmit;
+			11b - toggle 0,1,2 during no data transmit;
+
+			According to Xavier it is
+			01 - toggles 0,1,2
+			10 - toggles 0,2,0,2 and toggles mipi_csi_vc_id_dummy between 0,1,0,1
+			11 - toggles 0,1,0,1 and toggles mipi_csi_vc_id_dummy between 0,2,0,2
+
+			These numbers seem to indicate only the CSIS port the corresponding data stems from
+		     */
+		    | ISP_DEWARP_CONTROL_ID_MODE(0x1)
 		    | ISP_DEWARP_CONTROL_MIPI_ISP1_DATA_TYPE(dt);
 	} else {
 		mask = ISP_DEWARP_CONTROL_MIPI_CSI2_HS_POLARITY
