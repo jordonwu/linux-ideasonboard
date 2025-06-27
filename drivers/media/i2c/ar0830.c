@@ -192,6 +192,11 @@
 #define AR0830_OTPM_DATA					CCI_REG16(0x5000)
 #define AR0830_OTPM_DATA_LEN					512U
 
+#define AR0830_TEST_DATA_RED_T2					CCI_REG16(0x5602)
+#define AR0830_TEST_DATA_GREENR_T2				CCI_REG16(0x5604)
+#define AR0830_TEST_DATA_BLUE_T2				CCI_REG16(0x5606)
+#define AR0830_TEST_DATA_GREENB_T2				CCI_REG16(0x5608)
+
 /*
  * The pixel array contains 3856x2176 optically transparent pixels, including 8
  * border pixels on each side.
@@ -1325,6 +1330,16 @@ static const u32 ar0830_test_pattern_values[] = {
 	CCS_TEST_PATTERN_MODE_NONE | AR0830_TEST_PATTERN_MODE_MARCHING_1S,
 };
 
+static const u32 ar0830_test_pattern_values_hdr[] = {
+	CCS_TEST_PATTERN_MODE_NONE,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR << 4,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS << 4,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR << 4 | CCS_TEST_PATTERN_MODE_SOLID_COLOR,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS << 4 | CCS_TEST_PATTERN_MODE_COLOR_BARS,
+};
+
 static void ar0830_update_link_freqs(struct ar0830 *sensor,
 				     const struct ar0830_format_info *info)
 {
@@ -1457,8 +1472,12 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_TEST_PATTERN:
-		cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
-			  ar0830_test_pattern_values[ctrl->val], &ret);
+		if (hdr_mode == AR0830_HDR_MODE_DISABLED)
+			cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
+				ar0830_test_pattern_values[ctrl->val], &ret);
+		else
+			cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
+				ar0830_test_pattern_values_hdr[ctrl->val], &ret);
 		break;
 
 	case V4L2_CID_TEST_PATTERN_RED:
@@ -1470,11 +1489,19 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_RED,
 			  sensor->test_data[0]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_RED_T2,
+			  sensor->test_data[0]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENR,
+			  sensor->test_data[1]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENR_T2,
 			  sensor->test_data[1]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_BLUE,
 			  sensor->test_data[2]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_BLUE_T2,
+			  sensor->test_data[2]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENB,
+			  sensor->test_data[3]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENB_T2,
 			  sensor->test_data[3]->val, &ret);
 
 		cci_write(sensor->regmap, CCS_R_GROUPED_PARAMETER_HOLD,
