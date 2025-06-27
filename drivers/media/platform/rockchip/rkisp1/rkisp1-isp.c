@@ -452,7 +452,9 @@ static int rkisp1_isp_start(struct rkisp1_isp *isp,
 {
 	struct rkisp1_device *rkisp1 = isp->rkisp1;
 	const struct v4l2_mbus_framefmt *src_fmt;
+	const struct v4l2_mbus_framefmt *sink_fmt;
 	const struct rkisp1_mbus_info *src_info;
+	const struct rkisp1_mbus_info *sink_info;
 	u32 val;
 	int ret;
 
@@ -463,6 +465,14 @@ static int rkisp1_isp_start(struct rkisp1_isp *isp,
 		if (ret)
 			return ret;
 	}
+
+	sink_fmt = v4l2_subdev_state_get_format(sd_state,
+						RKISP1_ISP_PAD_SINK_VIDEO);
+	sink_info = rkisp1_mbus_info_get_by_code(sink_fmt->code);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL, RKISP1_CIF_ISP_STITCHING0_CTRL_BAYER_PATTERN(sink_info->bayer_pat));
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_STITCHING0_FRAME_WIDTH, sink_fmt->width);
+	rkisp1_write(rkisp1, RKISP1_CIF_ISP_STITCHING0_FRAME_HEIGHT, sink_fmt->height);
+
 
 	/* Activate ISP */
 	val = rkisp1_read(rkisp1, RKISP1_CIF_ISP_CTRL);
