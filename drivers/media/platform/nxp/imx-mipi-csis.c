@@ -76,7 +76,7 @@
 #define MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH1(x)	((x) << 20)
 #define MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH0(x)	((x) << 16)
 #define MIPI_CSIS_CLK_CTRL_CLKGATE_EN_MSK	(0xf << 4)
-#define MIPI_CSIS_CLK_CTRL_WCLK_SRC		BIT(0)
+#define MIPI_CSIS_CLK_CTRL_WCLK_SRC_CH(x)	BIT(x)
 
 /* CSIS Interrupt mask */
 #define MIPI_CSIS_INT_MSK			0x10
@@ -734,21 +734,28 @@ static void mipi_csis_set_params(struct mipi_csis_device *csis,
 
 	mipi_csis_write(csis, MIPI_CSIS_CMN_CTRL, val);
 
-	for (unsigned int chan = 0; chan < csis->num_channels; ++chan)
+	for (unsigned int chan = 0; chan < csis->num_channels; ++chan) {
+		mipi_csis_write(csis, MIPI_CSIS_ISP_SYNC_CH(chan),
+				MIPI_CSIS_ISP_SYNC_HSYNC_LINTV(0) |
+				MIPI_CSIS_ISP_SYNC_VSYNC_SINTV(0) |
+				MIPI_CSIS_ISP_SYNC_VSYNC_EINTV(0));
 		__mipi_csis_set_format(csis, format, csis_fmt, chan);
+	}
 
 	mipi_csis_write(csis, MIPI_CSIS_DPHY_CMN_CTRL,
 			MIPI_CSIS_DPHY_CMN_CTRL_HSSETTLE(csis->hs_settle) |
 			MIPI_CSIS_DPHY_CMN_CTRL_CLKSETTLE(csis->clk_settle));
 
-	mipi_csis_write(csis, MIPI_CSIS_ISP_SYNC_CH(0),
-			MIPI_CSIS_ISP_SYNC_HSYNC_LINTV(0) |
-			MIPI_CSIS_ISP_SYNC_VSYNC_SINTV(0) |
-			MIPI_CSIS_ISP_SYNC_VSYNC_EINTV(0));
 
 	val = mipi_csis_read(csis, MIPI_CSIS_CLK_CTRL);
-	val |= MIPI_CSIS_CLK_CTRL_WCLK_SRC;
+	val |= MIPI_CSIS_CLK_CTRL_WCLK_SRC_CH(0);
+	val |= MIPI_CSIS_CLK_CTRL_WCLK_SRC_CH(1);
+	val |= MIPI_CSIS_CLK_CTRL_WCLK_SRC_CH(2);
+	val |= MIPI_CSIS_CLK_CTRL_WCLK_SRC_CH(3);
 	val |= MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH0(15);
+	val |= MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH1(15);
+	val |= MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH2(15);
+	val |= MIPI_CSIS_CLK_CTRL_CLKGATE_TRAIL_CH3(15);
 	val &= ~MIPI_CSIS_CLK_CTRL_CLKGATE_EN_MSK;
 	mipi_csis_write(csis, MIPI_CSIS_CLK_CTRL, val);
 
