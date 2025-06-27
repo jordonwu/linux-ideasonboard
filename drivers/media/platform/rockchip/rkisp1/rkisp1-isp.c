@@ -127,7 +127,7 @@ static int rkisp1_gasket_enable(struct rkisp1_device *rkisp1,
 		     | ISP_DEWARP_CONTROL_MIPI_ISP1_LEFT_JUST_MODE
 		     | ISP_DEWARP_CONTROL_MIPI_ISP1_DATA_TYPE_MASK
 		     | ISP_DEWARP_CONTROL_GPR_ISP_0_DISABLE;
-		val = ISP_DEWARP_CONTROL_MIPI_CSI1_VS_SEL_POSITIVE
+		val = ISP_DEWARP_CONTROL_MIPI_CSI1_VS_SEL_RISING
 		    | ISP_DEWARP_CONTROL_MIPI_ISP1_LEFT_JUST_MODE
 		    /* The function of ID mode is still unclear. docs:
 		    	00b - vc_id_disable; ID will not toggle during no data transmit;
