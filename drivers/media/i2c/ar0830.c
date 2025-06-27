@@ -43,6 +43,8 @@
 #include "ccs-pll.h"
 #include "ccs/ccs-regs.h"
 
+#define AR0830_CID_EXPOSURE2	(V4L2_CID_USER_BASE | 0x1001)
+
 /* CCS_R_SENSOR_MODEL_ID value */
 #define AR0830_MODEL_ID						0x0553
 
@@ -192,6 +194,11 @@
 #define AR0830_OTPM_DATA					CCI_REG16(0x5000)
 #define AR0830_OTPM_DATA_LEN					512U
 
+#define AR0830_TEST_DATA_RED_T2					CCI_REG16(0x5602)
+#define AR0830_TEST_DATA_GREENR_T2				CCI_REG16(0x5604)
+#define AR0830_TEST_DATA_BLUE_T2				CCI_REG16(0x5606)
+#define AR0830_TEST_DATA_GREENB_T2				CCI_REG16(0x5608)
+
 /*
  * The pixel array contains 3856x2176 optically transparent pixels, including 8
  * border pixels on each side.
@@ -329,6 +336,7 @@ struct ar0830 {
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *vblank;
 	struct v4l2_ctrl *exposure;
+	struct v4l2_ctrl *exposure2;
 	struct {
 		struct v4l2_ctrl *again;
 		struct v4l2_ctrl *dgain;
@@ -1311,6 +1319,16 @@ static const u32 ar0830_test_pattern_values[] = {
 	CCS_TEST_PATTERN_MODE_NONE | AR0830_TEST_PATTERN_MODE_MARCHING_1S,
 };
 
+static const u32 ar0830_test_pattern_values_hdr[] = {
+	CCS_TEST_PATTERN_MODE_NONE,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR << 4,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS << 4,
+	CCS_TEST_PATTERN_MODE_SOLID_COLOR << 4 | CCS_TEST_PATTERN_MODE_SOLID_COLOR,
+	CCS_TEST_PATTERN_MODE_COLOR_BARS << 4 | CCS_TEST_PATTERN_MODE_COLOR_BARS,
+};
+
 static void ar0830_update_link_freqs(struct ar0830 *sensor,
 				     const struct ar0830_format_info *info)
 {
@@ -1431,6 +1449,10 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		cci_write(sensor->regmap, CCS_R_COARSE_INTEGRATION_TIME,
 			  ctrl->val, &ret);
 		break;
+	case AR0830_CID_EXPOSURE2:
+		val = ctrl->val;
+		cci_write(sensor->regmap, CCS_R_DIRECT_SHORT_INTEGRATION_TIME, val, &ret);
+		break;
 
 	case V4L2_CID_HBLANK:
 		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK,
@@ -1443,8 +1465,12 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_TEST_PATTERN:
-		cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
-			  ar0830_test_pattern_values[ctrl->val], &ret);
+		if (hdr_mode == AR0830_HDR_MODE_DISABLED)
+			cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
+				ar0830_test_pattern_values[ctrl->val], &ret);
+		else
+			cci_write(sensor->regmap, CCS_R_TEST_PATTERN_MODE,
+				ar0830_test_pattern_values_hdr[ctrl->val], &ret);
 		break;
 
 	case V4L2_CID_TEST_PATTERN_RED:
@@ -1456,11 +1482,19 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_RED,
 			  sensor->test_data[0]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_RED_T2,
+			  sensor->test_data[0]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENR,
+			  sensor->test_data[1]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENR_T2,
 			  sensor->test_data[1]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_BLUE,
 			  sensor->test_data[2]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_BLUE_T2,
+			  sensor->test_data[2]->val, &ret);
 		cci_write(sensor->regmap, CCS_R_TEST_DATA_GREENB,
+			  sensor->test_data[3]->val, &ret);
+		cci_write(sensor->regmap, AR0830_TEST_DATA_GREENB_T2,
 			  sensor->test_data[3]->val, &ret);
 
 		cci_write(sensor->regmap, CCS_R_GROUPED_PARAMETER_HOLD,
@@ -1508,6 +1542,16 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 		V4L2_CID_TEST_PATTERN_BLUE,
 		V4L2_CID_TEST_PATTERN_GREENB,
 	};
+	static const struct v4l2_ctrl_config ar0830_ctrl_exposure2 = {
+		.ops = &ar0830_ctrl_ops,
+		.id = AR0830_CID_EXPOSURE2,
+		.name = "Exposure2",
+		.type = V4L2_CTRL_TYPE_INTEGER,
+		.min = 1,
+		.max = 1000,
+		.step = 1,
+		.def = 10,
+	};
 	struct v4l2_fwnode_device_properties props;
 	unsigned int i;
 	int ret;
@@ -1547,6 +1591,8 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 					     V4L2_CID_EXPOSURE, 1,
 					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
 					     1, 26);
+	sensor->exposure2 = v4l2_ctrl_new_custom(&sensor->ctrls,
+			&ar0830_ctrl_exposure2, NULL);
 
 	/*
 	 * The total gain is expressed in 0.375 dB increments and ranges from 0
