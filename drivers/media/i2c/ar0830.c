@@ -1413,6 +1413,8 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 	const struct ar0830_format_info *info;
 	const struct v4l2_rect *crop;
 	int ret = 0;
+	u32 hdr_mode = sensor->hdr_mode->val;
+	u32 val;
 
 	/*
 	 * Return immediately for controls that don't need to be applied to the
@@ -1461,22 +1463,39 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_EXPOSURE:
+		val = ctrl->val;
+		val = max(val, 40);
+		printk("Integration time: %d\n",val);
 		cci_write(sensor->regmap, CCS_R_COARSE_INTEGRATION_TIME,
-			  ctrl->val, &ret);
+			  val, &ret);
 		break;
 	case AR0830_CID_EXPOSURE2:
 		val = ctrl->val;
+		printk("Integration time short: %d\n",val);
 		cci_write(sensor->regmap, CCS_R_DIRECT_SHORT_INTEGRATION_TIME, val, &ret);
 		break;
 
 	case V4L2_CID_HBLANK:
-		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK,
-			  crop->width + ctrl->val, &ret);
+		val = crop->width + ctrl->val;
+		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK, val
+			  , &ret);
+		printk("LLP: %d\n",val);
 		break;
 
 	case V4L2_CID_VBLANK:
+		val = crop->height;
+		if (hdr_mode != AR0830_HDR_MODE_DISABLED)
+			val += crop->height;
+		/* 800 needs to be sufficient for all the side constraints:
+			FLL>=CIT1+CIT2+delay_t2_shutter + 7
+			FLL>=y_output_size*2+CIT2+25
+			FLL>=(y_output_size + dummy rows)*2 (max dummy_rows 14)
+
+		*/
+		val += max(ctrl->val, 800);
+		printk("FLL: %d\n",val);
 		cci_write(sensor->regmap, CCS_R_FRAME_LENGTH_LINES,
-			  crop->height + ctrl->val, &ret);
+			  val, &ret);
 		break;
 
 	case V4L2_CID_TEST_PATTERN:
