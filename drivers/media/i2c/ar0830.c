@@ -933,7 +933,7 @@ static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 
 	val = (dual_vc ? AR0830_MIPI_VCI_MODE : 0)
 	    | AR0830_MIPI_DATA_TYPE_P9(MIPI_CSI2_DT_RAW10)
-	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? 1 : 0)
+	    | AR0830_MIPI_VIRTUAL_CHANNEL_PRG(dual_vc ? 2 : 0)
 	    | AR0830_MIPI_DATA_TYPE_JPEG8(MIPI_CSI2_DT_USER_DEFINED(0));
 	cci_write(sensor->regmap, AR0830_MIPI_JPEG_PN9_DATA_TYPE, val, &ret);
 	cci_write(sensor->regmap, CCI_REG16(0x3098), dual_vc ? 1 : 0, &ret);
