@@ -1426,6 +1426,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->bit_depth_S)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_L_MASK,
 			   arg->bit_depth_L);
+	printk("stitch exposure bits %d, %d, %d, %d\n", arg->bit_depth_LS, arg->bit_depth_VS, arg->bit_depth_S, arg->bit_depth_L);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT, value);
 
 	/* Stitching ratio long short */
@@ -1433,6 +1434,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->ratio_long_short_0)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_L_S_1_MASK,
 			   arg->ratio_long_short_1);
+	printk("stitch ratio LS %d / %d\n", arg->ratio_long_short_0, arg->ratio_long_short_1);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_LS, value);
 
 	/* Stitching ratio longsort veryshort */
@@ -1440,6 +1442,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->ratio_veryshort_short_0)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_VS_S_1_MASK,
 			   arg->ratio_veryshort_short_1);
+	printk("stitch ratio VS %d / %d\n", arg->ratio_veryshort_short_0, arg->ratio_veryshort_short_1);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_VS, value);
 
 	/* Transmission range linear */
@@ -1447,6 +1450,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 				arg->trans_range_start_linear)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_L_MASK,
 				arg->trans_range_norm_factor_mul_linear);
+	printk("stitch trans_range linear start:%d factor:%d\n", arg->trans_range_start_linear, arg->trans_range_norm_factor_mul_linear);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_LINEAR, value);
 
 	/* Transmission range nonlinear */
@@ -1454,6 +1458,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 				arg->trans_range_start_nonlinear)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_NL_MASK,
 				arg->trans_range_norm_factor_mul_nonlinear);
+	printk("stitch trans_range nonlinear start:%d factor:%d\n", arg->trans_range_start_nonlinear, arg->trans_range_norm_factor_mul_nonlinear);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_NONLINEAR, value);
 
 	/* Saturation levels */
@@ -1463,6 +1468,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->veryshort_valid_thresh)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_S_EXTEND_BIT_MASK,
 			   arg->short_extend_bit);
+	printk("stitch VS offset: %d thresh: %d \n", arg->veryshort_offset_val, arg->veryshort_valid_thresh);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_SAT_LEVEL, value);
 
 	/* Saturation parameters long */
@@ -1470,10 +1476,13 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->long_sat_combine_weight)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_L_SAT_THRESH,
 			   arg->long_sat_thresh);
+	printk("stitch L sat thresh %d, combine weight: %d\n",  arg->long_sat_thresh, arg->long_sat_combine_weight);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_LONG_SAT_PARAMS, value);
 
+	printk("short extend: %d \n", arg->short_extend_bit);
 
 	value = RKISP1_CIF_ISP_STITCHING0_STITCHING_HDR_INPUT_FORMAT(arg->hdr_input_format_type);
+	printk("Set stitch mode %x\n", value);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_HDR_MODE, value
 		);// | RKISP1_CIF_ISP_STITCHING0_PIXEL_INTERLEAVE_MODE_ENABLE);
 
@@ -1557,6 +1566,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 	value |= BIT(5) | BIT(9);
 
 	//rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL, 0x4c0221);
+	printk("Set stitch ctrl %x\n", value);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL, value);
 }
 
@@ -2247,8 +2257,10 @@ static void rkisp1_ext_params_stitch(struct rkisp1_params *params,
 		rkisp1_param_clear_bits(params, RKISP1_CIF_ISP_STITCHING0_CTRL,
 		RKISP1_CIF_ISP_STITCHING0_CTRL_ENABLE);
 		u32 val = rkisp1_read(params->rkisp1, RKISP1_CIF_VI_DPCL);
+		printk("Got DPCL %x\n", val);
 		val = (val & ~RKISP1_CIF_VI_DPCL_IF_SEL_MASK);
 		rkisp1_write(params->rkisp1, RKISP1_CIF_VI_DPCL, val);
+		printk("Set DPCL %x\n", val);
 	}
 
 	rkisp1_stitch_config(params, &stitch->config);
@@ -2257,11 +2269,14 @@ static void rkisp1_ext_params_stitch(struct rkisp1_params *params,
 	    !(params->enabled_blocks & BIT(stitch->header.type))) {
 		rkisp1_param_set_bits(params, RKISP1_CIF_ISP_STITCHING0_CTRL,
 				      RKISP1_CIF_ISP_STITCHING0_CTRL_ENABLE);
+		printk("Enable stitching\n");
 
 		u32 val = rkisp1_read(params->rkisp1, RKISP1_CIF_VI_DPCL);
+		printk("Got DPCL %x\n", val);
 		val = (val & ~RKISP1_CIF_VI_DPCL_IF_SEL_MASK)
 		    | RKISP1_CIF_VI_DPCL_IF_SEL_HDR;
 		rkisp1_write(params->rkisp1, RKISP1_CIF_VI_DPCL, val);
+		printk("Set DPCL enable %x\n", val);
 	}
 }
 
