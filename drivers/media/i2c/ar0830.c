@@ -1112,6 +1112,21 @@ static int ar0830_start_streaming(struct ar0830 *sensor,
 	if (hdr_mode != AR0830_HDR_MODE_DISABLED)
 		cci_multi_reg_write(sensor->regmap, ar0830_sequencer_hdr,
 				    ARRAY_SIZE(ar0830_sequencer_hdr), &ret);
+	u64 val;
+	cci_read(sensor->regmap, CCI_REG16(0x421a), &val, &ret);
+	printk("Reg 0x421a %llx\n", val);
+	cci_read(sensor->regmap, CCS_R_FRAME_FORMAT_DESCRIPTOR_4(1), &val, &ret);
+	printk("Format 1 %llx\n", val);
+	cci_read(sensor->regmap, CCS_R_FRAME_FORMAT_DESCRIPTOR_4(4), &val, &ret);
+	printk("Format 4 %llx\n", val);
+
+	cci_read(sensor->regmap, AR0830_FRAME_PREAMBLE, &val, &ret);
+	printk("Frame preamble 0x%llx\n", val);
+	cci_read(sensor->regmap, AR0830_LINE_PREAMBLE, &val, &ret);
+	printk("Line preamble 0x%llx\n", val);
+	cci_read(sensor->regmap, CCS_R_FRAME_COUNT, &val, &ret);
+	printk("CCS_R_FRAME_COUNT %lld\n", val);
+
 
 	/* We're all set, start streaming. */
 	cci_write(sensor->regmap, CCS_R_MODE_SELECT, CCS_MODE_SELECT_STREAMING,
@@ -2512,8 +2527,12 @@ static int ar0830_parse_dt(struct ar0830 *sensor)
 
 			ret = ar0830_pll_calculate(sensor, &pll, freq,
 						   info->bpp);
-			if (ret)
+			if (ret) {
+				dev_warn(sensor->dev,
+					"pll calc failed %llu %u bpp\n",
+					freq, info->bpp);
 				continue;
+			}
 
 			sensor->valid_link_freqs[i] |= BIT(j);
 			valid_link_freqs |= BIT(j);
