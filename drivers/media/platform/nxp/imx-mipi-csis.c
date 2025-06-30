@@ -1216,7 +1216,7 @@ static int mipi_csis_s_stream(struct v4l2_subdev *sd, int enable)
 	if (ret < 0)
 		goto err_stop;
 
-	mipi_csis_log_counters(csis, true);
+	//mipi_csis_log_counters(csis, true);
 
 	v4l2_subdev_unlock_state(state);
 
