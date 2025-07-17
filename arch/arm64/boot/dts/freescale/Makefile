@@ -187,6 +187,7 @@ dtb-$(CONFIG_ARCH_MXC) += imx8mp-aristainetos3-proton2s.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-beacon-kit.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-data-modul-edm-sbc.dtb
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-debix-model-a.dtb
+dtb-$(CONFIG_ARCH_MXC) += imx8mp-debix-model-a-io-board.dtbo
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-debix-model-a-io-imx219.dtbo
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-debix-model-a-io-ov5640.dtbo
 dtb-$(CONFIG_ARCH_MXC) += imx8mp-debix-model-a-rpi-cam-ar0144.dtbo
