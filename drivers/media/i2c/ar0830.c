@@ -1595,9 +1595,11 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	 * The total gain is expressed in 0.375 dB increments and ranges from 0
 	 * to 143. Analog gain has a 3 dB granularity, and the finer steps are
 	 * covered by digital gain.
+	 * The li-hdr gain table lists only 135 gain codes. Limit to that value
+	 * as it is the smalles common denominator.
 	 */
 	sensor->again = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
-					  V4L2_CID_ANALOGUE_GAIN, 0, 143 / 8,
+					  V4L2_CID_ANALOGUE_GAIN, 0, 135 / 8,
 					  1, 0);
 	sensor->dgain = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					  V4L2_CID_DIGITAL_GAIN, 0, 7, 1, 0);
