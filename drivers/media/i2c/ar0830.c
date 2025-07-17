@@ -1452,6 +1452,8 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 	case V4L2_CID_DIGITAL_GAIN:
 		cci_write(sensor->regmap, AR0830_GAIN_CODE,
 			  AR0830_GLOBAL_GAIN_CODE((sensor->again->val << 3) |
+						  sensor->dgain->val)
+			  | AR0830_SHORT_GLOBAL_GAIN_CODE((sensor->again->val << 3) |
 						  sensor->dgain->val),
 			  &ret);
 		break;
