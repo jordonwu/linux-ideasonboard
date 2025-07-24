@@ -2233,7 +2233,7 @@ static void rkisp1_ext_params_config(struct rkisp1_params *params,
 		if (!(block_handler->group & block_group_mask))
 			continue;
 
-		if ((params->rkisp1->info->features & block_handler->features) !=
+		if ((params->rkisp1->features & block_handler->features) !=
 		    block_handler->features)
 			continue;
 
@@ -2841,7 +2841,7 @@ static int rkisp1_params_ctrl_init(struct rkisp1_params *params)
 		block_handler = &rkisp1_ext_params_handlers[i];
 		ctrl_config.max |= BIT(i);
 
-		if ((params->rkisp1->info->features & block_handler->features) !=
+		if ((params->rkisp1->features & block_handler->features) !=
 		    block_handler->features)
 			continue;
 

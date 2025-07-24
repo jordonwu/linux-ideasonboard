@@ -663,6 +663,7 @@ static int rkisp1_probe(struct platform_device *pdev)
 
 	info = of_device_get_match_data(dev);
 	rkisp1->info = info;
+	rkisp1->features = info->features;
 
 	dev_set_drvdata(dev, rkisp1);
 	rkisp1->dev = dev;
@@ -759,7 +760,7 @@ static int rkisp1_probe(struct platform_device *pdev)
 		goto err_unreg_v4l2_dev;
 	}
 
-	if (rkisp1->info->features & RKISP1_FEATURE_MIPI_CSI2) {
+	if (rkisp1_has_feature(rkisp1, MIPI_CSI2)) {
 		ret = rkisp1_csi_init(rkisp1);
 		if (ret)
 			goto err_unreg_media_dev;

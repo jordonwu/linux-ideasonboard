@@ -135,7 +135,7 @@ enum rkisp1_feature {
 };
 
 #define rkisp1_has_feature(rkisp1, feature) \
-	((rkisp1)->info->features & RKISP1_FEATURE_##feature)
+	((rkisp1)->features & RKISP1_FEATURE_##feature)
 
 /*
  * struct rkisp1_info - Model-specific ISP Information
@@ -537,6 +537,7 @@ struct rkisp1_device {
 	const struct rkisp1_info *info;
 	int irqs[RKISP1_NUM_IRQS];
 	bool irqs_enabled;
+	unsigned int features;
 };
 
 /*
