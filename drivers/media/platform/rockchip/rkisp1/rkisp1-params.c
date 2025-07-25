@@ -1426,6 +1426,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->bit_depth_S)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT_L_MASK,
 			   arg->bit_depth_L);
+	dev_dbg(params->rkisp1->dev, "stitch exposure bits %d, %d, %d, %d\n", arg->bit_depth_LS, arg->bit_depth_VS, arg->bit_depth_S, arg->bit_depth_L);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_EXPOSURE_BIT, value);
 
 	/* Stitching ratio long short */
@@ -1433,6 +1434,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->ratio_long_short_0)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_L_S_1_MASK,
 			   arg->ratio_long_short_1);
+	dev_dbg(params->rkisp1->dev, "stitch ratio LS %d / %d\n", arg->ratio_long_short_0, arg->ratio_long_short_1);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_LS, value);
 
 	/* Stitching ratio longsort veryshort */
@@ -1440,6 +1442,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->ratio_veryshort_short_0)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_RATIO_VS_S_1_MASK,
 			   arg->ratio_veryshort_short_1);
+	dev_dbg(params->rkisp1->dev, "stitch ratio VS %d / %d\n", arg->ratio_veryshort_short_0, arg->ratio_veryshort_short_1);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_RATIO_VS, value);
 
 	/* Transmission range linear */
@@ -1447,6 +1450,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 				arg->trans_range_start_linear)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_L_MASK,
 				arg->trans_range_norm_factor_mul_linear);
+	dev_dbg(params->rkisp1->dev, "stitch trans_range linear start:%d factor:%d\n", arg->trans_range_start_linear, arg->trans_range_norm_factor_mul_linear);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_LINEAR, value);
 
 	/* Transmission range nonlinear */
@@ -1454,6 +1458,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 				arg->trans_range_start_nonlinear)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_START_FACTOR_NL_MASK,
 				arg->trans_range_norm_factor_mul_nonlinear);
+	dev_dbg(params->rkisp1->dev, "stitch trans_range nonlinear start:%d factor:%d\n", arg->trans_range_start_nonlinear, arg->trans_range_norm_factor_mul_nonlinear);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_TRANS_RANGE_NONLINEAR, value);
 
 	/* Saturation levels */
@@ -1463,6 +1468,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->veryshort_valid_thresh)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_S_EXTEND_BIT_MASK,
 			   arg->short_extend_bit);
+	dev_dbg(params->rkisp1->dev, "stitch VS offset: %d thresh: %d \n", arg->veryshort_offset_val, arg->veryshort_valid_thresh);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_SAT_LEVEL, value);
 
 	/* Saturation parameters long */
@@ -1470,10 +1476,13 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 			   arg->long_sat_combine_weight)
 	      | FIELD_PREP(RKISP1_CIF_ISP_STITCHING0_L_SAT_THRESH,
 			   arg->long_sat_thresh);
+	dev_dbg(params->rkisp1->dev, "stitch L sat thresh %d, combine weight: %d\n",  arg->long_sat_thresh, arg->long_sat_combine_weight);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_LONG_SAT_PARAMS, value);
 
+	dev_dbg(params->rkisp1->dev, "short extend: %d \n", arg->short_extend_bit);
 
 	value = RKISP1_CIF_ISP_STITCHING0_STITCHING_HDR_INPUT_FORMAT(arg->hdr_input_format_type);
+	dev_dbg(params->rkisp1->dev, "Set stitch mode %x\n", value);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_HDR_MODE, value
 		);// | RKISP1_CIF_ISP_STITCHING0_PIXEL_INTERLEAVE_MODE_ENABLE);
 
@@ -1499,6 +1508,10 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_B + i*16, exp->bls_gr);
 		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_C + i*16, exp->bls_gb);
 		rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_BLS_EXP_0_D + i*16, exp->bls_b);
+
+		dev_dbg(params->rkisp1->dev, "Colour gains exp %d: r:%d gr:%d gb:%d b:%d\n", i, exp->awb_gain_r, exp->awb_gain_gr,
+		exp->awb_gain_gb, exp->awb_gain_b);
+		dev_dbg(params->rkisp1->dev, "Black level exp %d: a:%d b:%d c:%d d:%d\n", i, exp->bls_r, exp->bls_gr, exp->bls_gb, exp->bls_b);
 	}
 
 	/* Compress LUT */
@@ -1536,7 +1549,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 		  RKISP1_CIF_ISP_STITCHING0_CTRL_VSYNC |
 		  RKISP1_CIF_ISP_STITCHING0_CTRL_INFORM_ENABLE);
 
-
+	dev_dbg(params->rkisp1->dev, "stitch lin_enable:%d comb_enable:%d\n", arg->control.lin_enable, arg->control.linear_combine_enable);
 	if (arg->control.lin_enable)
 		value |= RKISP1_CIF_ISP_STITCHING0_CTRL_LIN_ENABLE;
 
@@ -1564,6 +1577,7 @@ static void rkisp1_stitch_config(struct rkisp1_params *params,
 	/* These were set in the NXP code. The meaning is unknown */
 	value |= RKISP1_CIF_ISP_STITCHING0_CTRL_VS_ENABLE_BIT;
 
+	dev_dbg(params->rkisp1->dev, "Set stitch ctrl %x\n", value);
 	rkisp1_write(params->rkisp1, RKISP1_CIF_ISP_STITCHING0_CTRL, value);
 }
 
