@@ -915,6 +915,113 @@ static int rkisp1_subdev_link_validate(struct media_link *link)
 	return v4l2_subdev_link_validate(link);
 }
 
+static int rkisp1_isp_enable_streams(struct v4l2_subdev *sd,
+				    struct v4l2_subdev_state *state,
+				    u32 pad, u64 streams_mask)
+{
+	struct rkisp1_isp *isp = to_rkisp1_isp(sd);
+	struct rkisp1_device *rkisp1 = isp->rkisp1;
+	struct media_pad *sink_pad;
+	enum v4l2_mbus_type mbus_type;
+	u32 mbus_flags;
+	u64 sink_streams;
+	int ret;
+
+	sink_streams = v4l2_subdev_state_xlate_streams(state,
+						       RKISP1_ISP_PAD_SOURCE_VIDEO,
+						       RKISP1_ISP_PAD_SINK_VIDEO,
+						       &streams_mask);
+	if (!sink_streams || !streams_mask)
+		return -EINVAL;
+
+	/* Start the ISP with the first stream. */
+	if (!rkisp1->source.enabled_streams) {
+		sink_pad = &isp->pads[RKISP1_ISP_PAD_SINK_VIDEO];
+		rkisp1->source.pad = media_pad_remote_pad_unique(sink_pad);
+		if (IS_ERR(rkisp1->source.pad)) {
+			dev_dbg(rkisp1->dev, "Failed to get source for ISP: %ld\n",
+				PTR_ERR(rkisp1->source.pad));
+			return -EPIPE;
+		}
+
+		rkisp1->source.sd = media_entity_to_v4l2_subdev(
+					rkisp1->source.pad->entity);
+		if (!rkisp1->source.sd) {
+			/* This should really not happen, so is not worth a message. */
+			return -EPIPE;
+		}
+
+		if (rkisp1->source.sd == &rkisp1->csi.sd) {
+			mbus_type = V4L2_MBUS_CSI2_DPHY;
+			mbus_flags = 0;
+		} else {
+			const struct rkisp1_sensor_async *asd;
+			struct v4l2_async_connection *asc;
+
+			asc = v4l2_async_connection_unique(rkisp1->source.sd);
+			if (!asc)
+				return -EPIPE;
+
+			asd = container_of(asc, struct rkisp1_sensor_async, asd);
+
+			mbus_type = asd->mbus_type;
+			mbus_flags = asd->mbus_flags;
+		}
+
+		isp->frame_sequence = -1;
+
+		ret = rkisp1_config_cif(isp, state, mbus_type, mbus_flags);
+		if (ret)
+			return ret;
+
+		ret = rkisp1_isp_start(isp, state, rkisp1->source.pad);
+		if (ret)
+			return ret;
+	}
+
+	ret = v4l2_subdev_enable_streams(rkisp1->source.sd,
+					 rkisp1->source.pad->index,
+					 sink_streams);
+	if (ret) {
+		if (!rkisp1->source.enabled_streams)
+			rkisp1_isp_stop(isp);
+		return ret;
+	}
+
+	rkisp1->source.enabled_streams |= streams_mask;
+
+	return 0;
+}
+
+
+static int rkisp1_isp_disable_streams(struct v4l2_subdev *sd,
+				     struct v4l2_subdev_state *state,
+				     u32 pad, u64 streams_mask)
+{
+	struct rkisp1_isp *isp = to_rkisp1_isp(sd);
+	struct rkisp1_device *rkisp1 = isp->rkisp1;
+	u64 sink_streams;
+
+	sink_streams = v4l2_subdev_state_xlate_streams(state,
+						       RKISP1_ISP_PAD_SOURCE_VIDEO,
+						       RKISP1_ISP_PAD_SINK_VIDEO,
+						       &streams_mask);
+	if (!sink_streams || !streams_mask)
+		return -EINVAL;
+
+	//Todo source pad index
+	v4l2_subdev_disable_streams(rkisp1->source.sd,
+				    rkisp1->source.pad->index, sink_streams);
+
+	rkisp1->source.enabled_streams &= ~streams_mask;
+
+	/* Stop the ISP with the last stream. */
+	if (!rkisp1->source.enabled_streams)
+		rkisp1_isp_stop(isp);
+
+	return 0;
+}
+
 static const struct v4l2_subdev_pad_ops rkisp1_isp_pad_ops = {
 	.enum_mbus_code = rkisp1_isp_enum_mbus_code,
 	.enum_frame_size = rkisp1_isp_enum_frame_size,
@@ -923,82 +1030,9 @@ static const struct v4l2_subdev_pad_ops rkisp1_isp_pad_ops = {
 	.get_fmt = v4l2_subdev_get_fmt,
 	.set_fmt = rkisp1_isp_set_fmt,
 	.link_validate = v4l2_subdev_link_validate_default,
+	.enable_streams	= rkisp1_isp_enable_streams,
+	.disable_streams = rkisp1_isp_disable_streams,
 };
-
-/* ----------------------------------------------------------------------------
- * Stream operations
- */
-
-static int rkisp1_isp_s_stream(struct v4l2_subdev *sd, int enable)
-{
-	struct rkisp1_isp *isp = to_rkisp1_isp(sd);
-	struct rkisp1_device *rkisp1 = isp->rkisp1;
-	struct v4l2_subdev_state *sd_state;
-	struct media_pad *source_pad;
-	struct media_pad *sink_pad;
-	enum v4l2_mbus_type mbus_type;
-	u32 mbus_flags;
-	int ret;
-
-	if (!enable) {
-		v4l2_subdev_call(rkisp1->source, video, s_stream, false);
-		rkisp1_isp_stop(isp);
-		return 0;
-	}
-
-	sink_pad = &isp->pads[RKISP1_ISP_PAD_SINK_VIDEO];
-	source_pad = media_pad_remote_pad_unique(sink_pad);
-	if (IS_ERR(source_pad)) {
-		dev_dbg(rkisp1->dev, "Failed to get source for ISP: %ld\n",
-			PTR_ERR(source_pad));
-		return -EPIPE;
-	}
-
-	rkisp1->source = media_entity_to_v4l2_subdev(source_pad->entity);
-	if (!rkisp1->source) {
-		/* This should really not happen, so is not worth a message. */
-		return -EPIPE;
-	}
-
-	if (rkisp1->source == &rkisp1->csi.sd) {
-		mbus_type = V4L2_MBUS_CSI2_DPHY;
-		mbus_flags = 0;
-	} else {
-		const struct rkisp1_sensor_async *asd;
-		struct v4l2_async_connection *asc;
-
-		asc = v4l2_async_connection_unique(rkisp1->source);
-		if (!asc)
-			return -EPIPE;
-
-		asd = container_of(asc, struct rkisp1_sensor_async, asd);
-
-		mbus_type = asd->mbus_type;
-		mbus_flags = asd->mbus_flags;
-	}
-
-	isp->frame_sequence = -1;
-
-	sd_state = v4l2_subdev_lock_and_get_active_state(sd);
-
-	ret = rkisp1_config_cif(isp, sd_state, mbus_type, mbus_flags);
-	if (ret)
-		goto out_unlock;
-
-	ret = rkisp1_isp_start(isp, sd_state, source_pad);
-	if (ret)
-		goto out_unlock;
-
-	ret = v4l2_subdev_call(rkisp1->source, video, s_stream, true);
-	if (ret) {
-		rkisp1_isp_stop(isp);
-		goto out_unlock;
-	}
-
-out_unlock:
-	v4l2_subdev_unlock_state(sd_state);
-	return ret;
-}
 
 static int rkisp1_isp_subs_evt(struct v4l2_subdev *sd, struct v4l2_fh *fh,
 			       struct v4l2_event_subscription *sub)
@@ -1018,7 +1052,7 @@ static const struct media_entity_operations rkisp1_isp_media_ops = {
 };
 
 static const struct v4l2_subdev_video_ops rkisp1_isp_video_ops = {
-	.s_stream = rkisp1_isp_s_stream,
+	.s_stream = v4l2_subdev_s_stream_helper,
 };
 
 static const struct v4l2_subdev_core_ops rkisp1_isp_core_ops = {

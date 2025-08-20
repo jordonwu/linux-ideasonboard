@@ -519,7 +519,12 @@ struct rkisp1_device {
 	struct v4l2_device v4l2_dev;
 	struct media_device media_dev;
 	struct v4l2_async_notifier notifier;
-	struct v4l2_subdev *source;
+	struct {
+		struct v4l2_subdev *sd;
+		struct media_pad *pad;
+		u64 enabled_streams;
+
+	} source;
 	struct rkisp1_csi csi;
 	struct rkisp1_isp isp;
 	struct rkisp1_resizer resizer_devs[2];
