@@ -22,6 +22,7 @@
 #define RKISP1_DEF_SRC_PAD_FMT MEDIA_BUS_FMT_YUYV8_2X8
 
 #define RKISP1_ISP_DEV_NAME	RKISP1_DRIVER_NAME "_isp"
+#define RKISP1_ISP_MAX_STREAMS	3
 
 /*
  * NOTE: MIPI controller and input MUX are also configured in this file.
@@ -740,12 +741,25 @@ static void rkisp1_isp_set_src_crop(struct rkisp1_isp *isp,
 	rkisp1_isp_set_src_fmt(isp, sd_state, src_fmt);
 }
 
-static void rkisp1_isp_set_sink_crop(struct rkisp1_isp *isp,
+static int rkisp1_isp_set_sink_crop(struct rkisp1_isp *isp,
 				     struct v4l2_subdev_state *sd_state,
+				     u32 stream,
 				     struct v4l2_rect *r)
 {
 	struct v4l2_rect *sink_crop, *src_crop;
 	const struct v4l2_mbus_framefmt *sink_fmt;
+
+	/* Only stream 0 can be written and is propagated to the others. */
+	if (stream > 0) {
+		sink_crop = v4l2_subdev_state_get_crop(sd_state,
+						       RKISP1_ISP_PAD_SINK_VIDEO,
+						       stream);
+		if (!sink_crop)
+			return -EINVAL;
+
+		*r = *sink_crop;
+		return 0;
+	}
 
 	sink_crop = v4l2_subdev_state_get_crop(sd_state,
 					       RKISP1_ISP_PAD_SINK_VIDEO);
@@ -760,20 +774,45 @@ static void rkisp1_isp_set_sink_crop(struct rkisp1_isp *isp,
 
 	*r = *sink_crop;
 
+	/* Propagate to other streams */
+	for (int i = 1; i < RKISP1_ISP_MAX_STREAMS; i++) {
+		sink_crop = v4l2_subdev_state_get_crop(sd_state,
+						       RKISP1_ISP_PAD_SINK_VIDEO,
+						       i);
+		if (!sink_crop)
+			continue;
+		*sink_crop = *r;
+	}
+
 	/* Propagate to out crop */
 	src_crop = v4l2_subdev_state_get_crop(sd_state,
 					      RKISP1_ISP_PAD_SOURCE_VIDEO);
 	rkisp1_isp_set_src_crop(isp, sd_state, src_crop);
+
+	return 0;
 }
 
-static void rkisp1_isp_set_sink_fmt(struct rkisp1_isp *isp,
+static int rkisp1_isp_set_sink_fmt(struct rkisp1_isp *isp,
 				    struct v4l2_subdev_state *sd_state,
+				    u32 stream,
 				    struct v4l2_mbus_framefmt *format)
 {
 	const struct rkisp1_mbus_info *mbus_info;
 	struct v4l2_mbus_framefmt *sink_fmt;
 	struct v4l2_rect *sink_crop;
 	bool is_yuv;
+
+	/* Only stream 0 can be written and is propagated to the others. */
+	if (stream > 0) {
+		sink_fmt = v4l2_subdev_state_get_format(sd_state,
+						RKISP1_ISP_PAD_SINK_VIDEO,
+						stream);
+		if (!sink_fmt)
+			return -EINVAL;
+
+		*format = *sink_fmt;
+		return 0;
+	}
 
 	sink_fmt = v4l2_subdev_state_get_format(sd_state,
 						RKISP1_ISP_PAD_SINK_VIDEO);
@@ -823,10 +862,24 @@ static void rkisp1_isp_set_sink_fmt(struct rkisp1_isp *isp,
 
 	*format = *sink_fmt;
 
+	/* Propagate format to the other streams. */
+	for (int i = 1; i < RKISP1_ISP_MAX_STREAMS; i++) {
+		sink_fmt = v4l2_subdev_state_get_format(sd_state,
+							RKISP1_ISP_PAD_SINK_VIDEO,
+							i);
+		if (!sink_fmt)
+			continue;
+
+		*sink_fmt = *format;
+	}
+
 	/* Propagate to in crop */
 	sink_crop = v4l2_subdev_state_get_crop(sd_state,
-					       RKISP1_ISP_PAD_SINK_VIDEO);
-	rkisp1_isp_set_sink_crop(isp, sd_state, sink_crop);
+					       RKISP1_ISP_PAD_SINK_VIDEO,
+					       0);
+	rkisp1_isp_set_sink_crop(isp, sd_state, stream, sink_crop);
+
+	return 0;
 }
 
 static int rkisp1_isp_set_fmt(struct v4l2_subdev *sd,
@@ -834,14 +887,19 @@ static int rkisp1_isp_set_fmt(struct v4l2_subdev *sd,
 			      struct v4l2_subdev_format *fmt)
 {
 	struct rkisp1_isp *isp = to_rkisp1_isp(sd);
+	int ret;
 
-	if (fmt->pad == RKISP1_ISP_PAD_SINK_VIDEO)
-		rkisp1_isp_set_sink_fmt(isp, sd_state, &fmt->format);
-	else if (fmt->pad == RKISP1_ISP_PAD_SOURCE_VIDEO)
+	if (fmt->pad == RKISP1_ISP_PAD_SINK_VIDEO) {
+		ret = rkisp1_isp_set_sink_fmt(isp, sd_state, fmt->stream,
+					      &fmt->format);
+		if (ret)
+			return ret;
+	} else if (fmt->pad == RKISP1_ISP_PAD_SOURCE_VIDEO) {
 		rkisp1_isp_set_src_fmt(isp, sd_state, &fmt->format);
-	else
+	} else {
 		fmt->format = *v4l2_subdev_state_get_format(sd_state,
 							    fmt->pad);
+	}
 
 	return 0;
 }
@@ -897,12 +955,15 @@ static int rkisp1_isp_set_selection(struct v4l2_subdev *sd,
 	dev_dbg(isp->rkisp1->dev, "%s: pad: %d sel(%d,%d)/%dx%d\n", __func__,
 		sel->pad, sel->r.left, sel->r.top, sel->r.width, sel->r.height);
 
-	if (sel->pad == RKISP1_ISP_PAD_SINK_VIDEO)
-		rkisp1_isp_set_sink_crop(isp, sd_state, &sel->r);
-	else if (sel->pad == RKISP1_ISP_PAD_SOURCE_VIDEO)
+	if (sel->pad == RKISP1_ISP_PAD_SINK_VIDEO) {
+		ret = rkisp1_isp_set_sink_crop(isp, sd_state, sel->stream, &sel->r);
+		if (ret)
+			return ret;
+	} else if (sel->pad == RKISP1_ISP_PAD_SOURCE_VIDEO) {
 		rkisp1_isp_set_src_crop(isp, sd_state, &sel->r);
-	else
+	} else {
 		ret = -EINVAL;
+	}
 
 	return ret;
 }
