@@ -84,6 +84,44 @@
 #define ISP_DEWARP_CONTROL_GPR_ISP_1_DISABLE		BIT(1)
 #define ISP_DEWARP_CONTROL_GPR_ISP_0_DISABLE		BIT(0)
 
+static struct v4l2_subdev_route rkisp1_static_routes[] = {
+	{
+		.sink_pad = RKISP1_ISP_PAD_SINK_PARAMS,
+		.sink_stream = 0,
+		.source_pad = RKISP1_ISP_PAD_SOURCE_VIDEO,
+		.source_stream = 0,
+		.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE | V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+	},
+	{
+		.sink_pad = RKISP1_ISP_PAD_SINK_VIDEO,
+		.sink_stream = 0,
+		.source_pad = RKISP1_ISP_PAD_SOURCE_STATS,
+		.source_stream = 0,
+		.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE | V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+	},
+	{
+		.sink_pad = RKISP1_ISP_PAD_SINK_VIDEO,
+		.sink_stream = 0,
+		.source_pad = RKISP1_ISP_PAD_SOURCE_VIDEO,
+		.source_stream = 0,
+		.flags = V4L2_SUBDEV_ROUTE_FL_ACTIVE | V4L2_SUBDEV_ROUTE_FL_IMMUTABLE,
+	},
+	{
+		.sink_pad = RKISP1_ISP_PAD_SINK_VIDEO,
+		.sink_stream = 1,
+		.source_pad = RKISP1_ISP_PAD_SOURCE_VIDEO,
+		.source_stream = 0,
+		.flags = 0,
+	},
+	{
+		.sink_pad = RKISP1_ISP_PAD_SINK_VIDEO,
+		.sink_stream = 2,
+		.source_pad = RKISP1_ISP_PAD_SOURCE_VIDEO,
+		.source_stream = 0,
+		.flags = 0,
+	},
+};
+
 static int rkisp1_gasket_enable(struct rkisp1_device *rkisp1,
 				struct media_pad *source)
 {
@@ -548,54 +586,139 @@ static int rkisp1_isp_enum_frame_size(struct v4l2_subdev *sd,
 	return 0;
 }
 
-static int rkisp1_isp_init_state(struct v4l2_subdev *sd,
-				 struct v4l2_subdev_state *sd_state)
+static struct v4l2_subdev_route*
+__rkisp1_isp_find_static_route(struct v4l2_subdev_route *route)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(rkisp1_static_routes); i++) {
+		struct v4l2_subdev_route *other = &rkisp1_static_routes[i];
+
+		if (route->sink_pad == other->sink_pad &&
+		    route->sink_stream == other->sink_stream &&
+		    route->source_pad == other->source_pad &&
+		    route->source_stream == other->source_stream)
+			return other;
+	}
+
+	return NULL;
+}
+
+static int __rkisp1_isp_set_routing(struct v4l2_subdev *sd,
+				   struct v4l2_subdev_state *state,
+				   struct v4l2_subdev_krouting *routing)
 {
 	struct v4l2_mbus_framefmt *sink_fmt, *src_fmt;
 	struct v4l2_rect *sink_crop, *src_crop;
+	unsigned int i;
+	int ret;
 
-	/* Video. */
-	sink_fmt = v4l2_subdev_state_get_format(sd_state,
-						RKISP1_ISP_PAD_SINK_VIDEO);
-	sink_fmt->width = RKISP1_DEFAULT_WIDTH;
-	sink_fmt->height = RKISP1_DEFAULT_HEIGHT;
-	sink_fmt->field = V4L2_FIELD_NONE;
-	sink_fmt->code = RKISP1_DEF_SINK_PAD_FMT;
-	sink_fmt->colorspace = V4L2_COLORSPACE_RAW;
-	sink_fmt->xfer_func = V4L2_XFER_FUNC_NONE;
-	sink_fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
-	sink_fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+	if (routing->num_routes != ARRAY_SIZE(rkisp1_static_routes))
+		return -EINVAL;
 
-	sink_crop = v4l2_subdev_state_get_crop(sd_state,
+	ret = v4l2_subdev_routing_validate(sd, routing, 0);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < routing->num_routes; i++) {
+		struct v4l2_subdev_route *route;
+		struct v4l2_subdev_route *static_route;
+
+		route = &routing->routes[i];
+		static_route = __rkisp1_isp_find_static_route(route);
+		if (!static_route)
+			return -EINVAL;
+
+		if (static_route->flags & V4L2_SUBDEV_ROUTE_FL_IMMUTABLE)
+			route->flags = static_route->flags;
+		else
+			route->flags = route->flags & V4L2_SUBDEV_ROUTE_FL_ACTIVE;
+	}
+
+	ret = v4l2_subdev_set_routing(sd, state, routing);
+	if (ret)
+		return ret;
+
+	for (i = 0; i < RKISP1_ISP_MAX_STREAMS; i++) {
+		sink_fmt = v4l2_subdev_state_get_format(state,
+						RKISP1_ISP_PAD_SINK_VIDEO, i);
+
+		if (!sink_fmt)
+			continue;
+
+		sink_fmt->width = RKISP1_DEFAULT_WIDTH;
+		sink_fmt->height = RKISP1_DEFAULT_HEIGHT;
+		sink_fmt->code = RKISP1_DEF_SINK_PAD_FMT;
+		sink_fmt->field = V4L2_FIELD_NONE;
+		sink_fmt->colorspace = V4L2_COLORSPACE_RAW;
+		sink_fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
+		sink_fmt->quantization = V4L2_QUANTIZATION_FULL_RANGE;
+		sink_fmt->xfer_func = V4L2_XFER_FUNC_NONE;
+	}
+
+
+	sink_crop = v4l2_subdev_state_get_crop(state,
 					       RKISP1_ISP_PAD_SINK_VIDEO);
 	sink_crop->width = RKISP1_DEFAULT_WIDTH;
 	sink_crop->height = RKISP1_DEFAULT_HEIGHT;
 	sink_crop->left = 0;
 	sink_crop->top = 0;
 
-	src_fmt = v4l2_subdev_state_get_format(sd_state,
+	src_fmt = v4l2_subdev_state_get_format(state,
 					       RKISP1_ISP_PAD_SOURCE_VIDEO);
-	*src_fmt = *sink_fmt;
+	src_fmt->width = RKISP1_DEFAULT_WIDTH;
+	src_fmt->height = RKISP1_DEFAULT_HEIGHT;
 	src_fmt->code = RKISP1_DEF_SRC_PAD_FMT;
+	src_fmt->field = V4L2_FIELD_NONE;
 	src_fmt->colorspace = V4L2_COLORSPACE_SRGB;
-	src_fmt->xfer_func = V4L2_XFER_FUNC_SRGB;
 	src_fmt->ycbcr_enc = V4L2_YCBCR_ENC_601;
 	src_fmt->quantization = V4L2_QUANTIZATION_LIM_RANGE;
-
-	src_crop = v4l2_subdev_state_get_crop(sd_state,
+	src_fmt->xfer_func = V4L2_XFER_FUNC_SRGB;
+	src_crop = v4l2_subdev_state_get_crop(state,
 					      RKISP1_ISP_PAD_SOURCE_VIDEO);
 	*src_crop = *sink_crop;
 
 	/* Parameters and statistics. */
-	sink_fmt = v4l2_subdev_state_get_format(sd_state,
+	sink_fmt = v4l2_subdev_state_get_format(state,
 						RKISP1_ISP_PAD_SINK_PARAMS);
-	src_fmt = v4l2_subdev_state_get_format(sd_state,
+	src_fmt = v4l2_subdev_state_get_format(state,
 					       RKISP1_ISP_PAD_SOURCE_STATS);
 	sink_fmt->width = 0;
 	sink_fmt->height = 0;
 	sink_fmt->field = V4L2_FIELD_NONE;
 	sink_fmt->code = MEDIA_BUS_FMT_METADATA_FIXED;
 	*src_fmt = *sink_fmt;
+
+	return 0;
+}
+
+static int rkisp1_isp_set_routing(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_state *state,
+				 enum v4l2_subdev_format_whence which,
+				 struct v4l2_subdev_krouting *routing)
+{
+	struct rkisp1_isp *isp = to_rkisp1_isp(sd);
+	struct rkisp1_device *rkisp1 = isp->rkisp1;
+
+	if (which == V4L2_SUBDEV_FORMAT_ACTIVE && rkisp1->source.enabled_streams)
+		return -EBUSY;
+
+	return __rkisp1_isp_set_routing(sd, state, routing);
+}
+
+static int rkisp1_isp_init_state(struct v4l2_subdev *sd,
+				 struct v4l2_subdev_state *sd_state)
+{
+	int ret;
+
+	struct v4l2_subdev_krouting routing = {
+		.num_routes = ARRAY_SIZE(rkisp1_static_routes),
+		.routes = rkisp1_static_routes,
+	};
+
+	ret = __rkisp1_isp_set_routing(sd, sd_state, &routing);
+	if (ret)
+		return ret;
 
 	return 0;
 }
@@ -1091,6 +1214,7 @@ static const struct v4l2_subdev_pad_ops rkisp1_isp_pad_ops = {
 	.get_fmt = v4l2_subdev_get_fmt,
 	.set_fmt = rkisp1_isp_set_fmt,
 	.link_validate = v4l2_subdev_link_validate_default,
+	.set_routing = rkisp1_isp_set_routing,
 	.enable_streams	= rkisp1_isp_enable_streams,
 	.disable_streams = rkisp1_isp_disable_streams,
 };
@@ -1142,7 +1266,8 @@ int rkisp1_isp_register(struct rkisp1_device *rkisp1)
 
 	v4l2_subdev_init(sd, &rkisp1_isp_ops);
 	sd->internal_ops = &rkisp1_isp_internal_ops;
-	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE | V4L2_SUBDEV_FL_HAS_EVENTS;
+	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE | V4L2_SUBDEV_FL_HAS_EVENTS
+		  |  V4L2_SUBDEV_FL_STREAMS;
 	sd->entity.ops = &rkisp1_isp_media_ops;
 	sd->entity.function = MEDIA_ENT_F_PROC_VIDEO_PIXEL_FORMATTER;
 	sd->owner = THIS_MODULE;
