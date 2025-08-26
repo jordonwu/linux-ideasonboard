@@ -43,6 +43,8 @@
 #include "ccs-pll.h"
 #include "ccs/ccs-regs.h"
 
+#define AR0830_CID_EXPOSURE_MULTI	(V4L2_CID_USER_BASE | 0x1001)
+
 /* CCS_R_SENSOR_MODEL_ID value */
 #define AR0830_MODEL_ID						0x0553
 
@@ -223,16 +225,20 @@
  *
  * The minimum vertical blanking is 6 lines when automatic black level
  * compensation is disabled, 14 when it is enabled, and 12 in binning mode. Use
- * the maximum of those values for now.
+ * the maximum of those values for now. This value doubles in Li-HDR mode.
  */
 #define AR0830_MIN_HBLANK			200U
 #define AR0830_DEF_HBLANK			672U
 #define AR0830_MIN_VBLANK			14U
 #define AR0830_DEF_VBLANK			56U
 
+#define AR0830_DEF_EXPOSURE			26U
+
 #define AR0830_FRAME_LENGTH_OVERHEAD		320
 
 #define AR0830_HDR_VC				1
+
+#define AR0830_MAX_EXPOSURES			2
 
 enum ar0830_pad_ids {
 	AR0830_PAD_SOURCE = 0,
@@ -336,7 +342,10 @@ struct ar0830 {
 	struct v4l2_ctrl *link_freq;
 	struct v4l2_ctrl *hblank;
 	struct v4l2_ctrl *vblank;
-	struct v4l2_ctrl *exposure;
+	struct {
+		struct v4l2_ctrl *exposure;
+		struct v4l2_ctrl *exposure_multi;
+	};
 	struct {
 		struct v4l2_ctrl *again;
 		struct v4l2_ctrl *dgain;
@@ -932,7 +941,7 @@ static int ar0830_set_hdr(struct ar0830 *sensor, unsigned int hdr_mode)
 		  AR0830_READ_MODE_DELAY_T2_SHUTTER(3) |
 		  AR0830_READ_MODE_TWO_EXPOSURE, &ret);
 
-	/* 
+	/*
 	 * Disable padding rows and configure VC usage, using VC1 to transmit
 	 * the T2 lines. The purpose of the VCI_OPTIONS field is not fully
 	 * understood.
@@ -1359,19 +1368,34 @@ static void ar0830_update_link_freqs(struct ar0830 *sensor,
 }
 
 static int ar0830_update_exposure(struct ar0830 *sensor,
+				  const struct v4l2_subdev_state *state,
 				  const struct v4l2_rect *crop)
 {
 	unsigned int max;
 
-	/* The coarse integration time is limited to FRAME_LENGTH_LINES. */
+	/*
+	 * The coarse integration time is limited to FRAME_LENGTH_LINES.
+	 * In dol 2 exposure mode, this limit applies to the sum of all
+	 * exposures and must be checked in the control handler.
+	 */
 	max = crop->height + sensor->vblank->val - AR0830_FRAME_LENGTH_OVERHEAD;
-	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1, max);
+	if (ar0830_hdr_mode(sensor, state) != AR0830_HDR_MODE_DISABLED)
+		max += crop->height;
+
+	/*
+	 * Todo: __v4l2_ctrl_modify_range doesn't support array controls.
+	 */
+	sensor->exposure_multi->maximum = max;
+
+	return __v4l2_ctrl_modify_range(sensor->exposure, 1, max, 1,
+					clamp(AR0830_DEF_EXPOSURE, 1, max));
 }
 
 static void ar0830_update_blanking(struct ar0830 *sensor,
 				   const struct v4l2_subdev_state *state)
 {
 	const struct v4l2_rect *crop;
+	unsigned int min;
 	unsigned int max;
 
 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
@@ -1395,10 +1419,27 @@ static void ar0830_update_blanking(struct ar0830 *sensor,
 	 * blanking.
          */
 	max = AR0830_MAX_FRAME_LENGTH_LINES - crop->height;
-	__v4l2_ctrl_modify_range(sensor->vblank, AR0830_MIN_VBLANK, max, 1,
-				 AR0830_DEF_VBLANK);
+	min = AR0830_MIN_VBLANK;
+	if (ar0830_hdr_mode(sensor, state) != AR0830_HDR_MODE_DISABLED) {
+		max -= crop->height;
+		min *= 2;
 
-	ar0830_update_exposure(sensor, crop);
+		/*
+		 * In dol mode there is an additional constraint:
+		 * FLL >= (y_output_size*2) + CIT2 + 24 + DELAY_T2_SHUTTER
+		 * effectively limiting integration time t2 directly by VBLANK.
+		 * Until we have a good way to model that, set the min VBLANK,
+		 * so that it includes ~70 lines for t2 which is close to the
+		 * maximum the imx8mp stitcher can handle.
+		 */
+		if (min < 100)
+			min = 100;
+	}
+
+	__v4l2_ctrl_modify_range(sensor->vblank, min, max, 1,
+				 clamp(AR0830_DEF_VBLANK, min, max));
+
+	ar0830_update_exposure(sensor, state, crop);
 }
 
 static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
@@ -1409,6 +1450,8 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 	const struct ar0830_format_info *info;
 	const struct v4l2_rect *crop;
 	int ret = 0;
+	u32 hdr_mode;
+	u32 val;
 
 	/*
 	 * Return immediately for controls that don't need to be applied to the
@@ -1426,10 +1469,11 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 					      AR0830_STREAM_IMAGE);
 	info = ar0830_format_info(sensor, format->code, true);
 	crop = v4l2_subdev_state_get_crop(state, AR0830_PAD_IMAGE);
+	hdr_mode = ar0830_hdr_mode(sensor, state);
 
 	switch (ctrl->id) {
 	case V4L2_CID_VBLANK:
-		ret = ar0830_update_exposure(sensor, crop);
+		ret = ar0830_update_exposure(sensor, state, crop);
 		break;
 
 	case V4L2_CID_LINK_FREQ:
@@ -1439,6 +1483,17 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 
 	if (ret)
 		return ret;
+
+	/* Synchronize multi exposure controls */
+	switch (ctrl->id) {
+	case V4L2_CID_EXPOSURE:
+	case AR0830_CID_EXPOSURE_MULTI:
+		if(sensor->exposure->is_new && !sensor->exposure_multi->is_new)
+			sensor->exposure_multi->p_new.p_u32[0] = sensor->exposure->val;
+		else
+			sensor->exposure->val = sensor->exposure_multi->p_new.p_u32[0];
+		break;
+	}
 
 	/*
 	 * Apply controls to the hardware. If power is down, the controls will
@@ -1459,18 +1514,34 @@ static int ar0830_s_ctrl(struct v4l2_ctrl *ctrl)
 		break;
 
 	case V4L2_CID_EXPOSURE:
+	case AR0830_CID_EXPOSURE_MULTI:
+		/* The sum of exposures must not extend the maximum */
+		if (hdr_mode != AR0830_HDR_MODE_DISABLED &&
+		    sensor->exposure_multi->p_new.p_u32[0] +
+		    sensor->exposure_multi->p_new.p_u32[1] >
+		    sensor->exposure->maximum) {
+		    ret = -ERANGE;
+		    break;
+		}
+
 		cci_write(sensor->regmap, CCS_R_COARSE_INTEGRATION_TIME,
-			  ctrl->val, &ret);
+			  sensor->exposure_multi->p_new.p_u32[0], &ret);
+		cci_write(sensor->regmap, CCS_R_DIRECT_SHORT_INTEGRATION_TIME,
+			  sensor->exposure_multi->p_new.p_u32[1], &ret);
 		break;
 
 	case V4L2_CID_HBLANK:
-		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK,
-			  crop->width + ctrl->val, &ret);
+		val = crop->width + ctrl->val;
+		cci_write(sensor->regmap, CCS_R_LINE_LENGTH_PCK, val
+			  , &ret);
 		break;
 
 	case V4L2_CID_VBLANK:
+		val = crop->height + ctrl->val;
+		if (hdr_mode != AR0830_HDR_MODE_DISABLED)
+			val += crop->height;
 		cci_write(sensor->regmap, CCS_R_FRAME_LENGTH_LINES,
-			  crop->height + ctrl->val, &ret);
+			  val, &ret);
 		break;
 
 	case V4L2_CID_TEST_PATTERN:
@@ -1551,6 +1622,22 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 		V4L2_CID_TEST_PATTERN_BLUE,
 		V4L2_CID_TEST_PATTERN_GREENB,
 	};
+
+	static const u32 defaults[AR0830_MAX_EXPOSURES] = { 26, 0 };
+
+	static const struct v4l2_ctrl_config ar0830_ctrl_exposure_multi = {
+		.ops = &ar0830_ctrl_ops,
+		.id = AR0830_CID_EXPOSURE_MULTI,
+		.name = "Exposure Multi",
+		.type = V4L2_CTRL_TYPE_U32,
+		.min = 1,
+		.max = AR0830_MAX_FRAME_LENGTH_LINES - 1,
+		.step = 1,
+		.def = 26,
+		.p_def.p_const = defaults,
+		.dims = { AR0830_MAX_EXPOSURES },
+	};
+
 	struct v4l2_fwnode_device_properties props;
 	unsigned int i;
 	int ret;
@@ -1589,7 +1676,10 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	sensor->exposure = v4l2_ctrl_new_std(&sensor->ctrls, &ar0830_ctrl_ops,
 					     V4L2_CID_EXPOSURE, 1,
 					     AR0830_MAX_FRAME_LENGTH_LINES - 1,
-					     1, 26);
+					     1, AR0830_DEF_EXPOSURE);
+	sensor->exposure_multi =
+		v4l2_ctrl_new_custom(&sensor->ctrls,
+				     &ar0830_ctrl_exposure_multi, NULL);
 
 	/*
 	 * The total gain is expressed in 0.375 dB increments and ranges from 0
@@ -1632,6 +1722,7 @@ static int ar0830_init_ctrls(struct ar0830 *sensor)
 	}
 
 	v4l2_ctrl_cluster(4, sensor->test_data);
+	v4l2_ctrl_cluster(2, &sensor->exposure);
 	v4l2_ctrl_cluster(2, &sensor->again);
 	v4l2_ctrl_cluster(2, &sensor->hflip);
 
